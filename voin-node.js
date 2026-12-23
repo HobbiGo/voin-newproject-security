@@ -25,12 +25,12 @@ class VoinNode {
    * This deliberately refuses mainnet IDs: the legacy ECDSA account database is not
    * silently mixed with the new ML-DSA ledger.
    */
-  async openPqcTestnet({ filePath, validators }) {
+  async openPqcTestnet({ filePath, validators, repository }) {
     if (this.chainId !== 'voin-testnet-1') {
       throw new Error('[PQC Node] PQC engine may only be opened with voin-testnet-1.');
     }
     const { VoinPqcPersistentTestnetNode } = await import('./pqc/consensus-node.mjs');
-    return VoinPqcPersistentTestnetNode.open({ filePath, chainId: this.chainId, validators });
+    return VoinPqcPersistentTestnetNode.open({ filePath, chainId: this.chainId, validators, repository });
   }
 
   getCollectedFees() { return this.#totalFeesCollected; }
