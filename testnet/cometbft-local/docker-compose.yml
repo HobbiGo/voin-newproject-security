@@ -1,5 +1,4 @@
 name: voin-cometbft-local
-
 services:
   validator-1:
     image: cometbft/cometbft:v0.38.26
@@ -29,7 +28,6 @@ services:
     ports: ["127.0.0.1:26660:26657"]
     networks: [voin]
     restart: unless-stopped
-
 networks:
   voin:
     driver: bridge
