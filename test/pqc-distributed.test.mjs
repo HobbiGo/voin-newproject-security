@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 const require=createRequire(import.meta.url);
 const VoinNode=require('../voin-node.js');
@@ -11,9 +12,12 @@ import { selectValidatorCommittee, selectRoundLeader, validatorQuorum } from '..
 import { signFinalityVote, ValidatorVoteJournal, verifyFinalityCertificate } from '../pqc/finality.mjs';
 import { createPqcPeerServer, sendPqcPeerRequest } from '../pqc/peer-network.mjs';
 import { VoinPqcPersistentTestnetNode } from '../pqc/consensus-node.mjs';
+import { createBftVote, assembleBftQC } from '../pqc/bft-rounds.mjs';
 import { VoinPqcTestnetWallet } from '../pqc/wallet-pqc.mjs';
 
 const passphrase='testnet-only-passphrase-with-adequate-length';
+const canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
+const proposalHash=proposal=>createHash('sha256').update(JSON.stringify(canonical(proposal))).digest('hex');
 async function temp(t){const d=await mkdtemp(path.join(os.tmpdir(),'voin-distributed-'));t.after(()=>rm(d,{recursive:true,force:true}));return d;}
 async function makeIdentity(dir,name){const file=path.join(dir,name+'.json');const created=await createValidatorKeystore({filePath:file,passphrase});return {created,identity:await openValidatorKeystore({filePath:file,passphrase})};}
 
@@ -64,8 +68,12 @@ test('persistent testnet node commits block only with verified PQC finality cert
  await node.fundTestnetAccount(sender.address,500n);
  await node.submitTransaction(sender.signTransaction({recipient:recipient.address,amount:'40',fee:'1',nonce:'1'}));
  const proposal=node.createProposal();
- const votes=await Promise.all(signers.slice(0,3).map(x=>signFinalityVote({proposal,round:0,identity:x.identity,journal:x.journal})));
- const result=await node.commitBlock(proposal,{type:'VOIN-PQC-FINALITY-CERT-v1',round:0,votes});
+ const blockHash=proposalHash(proposal);
+ const votes=signers.slice(0,3).map(x=>createBftVote({
+  chainId:proposal.chainId,height:proposal.height,round:0,phase:'precommit',blockHash,identity:x.identity
+ }));
+ const certificate=assembleBftQC({votes,committee:validators});
+ const result=await node.commitBlock(proposal,certificate);
  assert.equal(result.finalized,true);
  assert.equal(node.getBalance(sender.address),459n);
  assert.equal(node.getBalance(recipient.address),40n);
@@ -88,7 +96,7 @@ test('persistent node rejects legacy bare vote arrays as a finality bypass',asyn
  for(let i=0;i<4;i++){const x=await makeIdentity(dir,'legacy-guard-'+i);validators.push({address:x.identity.address,publicKey:x.created.publicKey});}
  const node=await VoinPqcPersistentTestnetNode.open({filePath:path.join(dir,'state.json'),validators});
  const proposal=node.createProposal();
- await assert.rejects(node.commitBlock(proposal,[]),/PQC finality certificate is required/);
+ await assert.rejects(node.commitBlock(proposal,[]),/verified BFT precommit QC is required/);
  assert.equal(node.getBlocks().length,0);
 });
 
