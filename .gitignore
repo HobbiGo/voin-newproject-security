@@ -1,0 +1,12 @@
+node_modules/
+voin.db
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+!.env.example
+*.log
+coverage/
+dist/
+build/
