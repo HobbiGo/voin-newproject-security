@@ -20,17 +20,20 @@ export PEERS
 python3 - <<'PY'
 import os,pathlib,re
 for n in range(4):
- p=pathlib.Path(f"data/node{n}/config/config.toml"); s=p.read_text()
- def sub(pattern,repl,src,label):
-  out,count=re.subn(pattern,repl,src,count=1)
-  if count!=1: raise SystemExit(f"Cannot set {label} in {p}")
-  return out
- s=sub(r'(?m)^laddr\s*=\s*".*"$','laddr = "tcp://0.0.0.0:26656"',s,"P2P")
- s=sub(r'(?m)^persistent_peers\s*=\s*".*"$',f'persistent_peers = "{os.environ["PEERS"]}"',s,"peers")
- m=re.search(r'(?ms)^\[rpc\]\s*\n(.*?)(?=^\[|\Z)',s)
- if not m: raise SystemExit(f"Missing rpc section in {p}")
- sec=sub(r'(?m)^laddr\s*=\s*".*"$','laddr = "tcp://0.0.0.0:26657"',m.group(1),"RPC")
- p.write_text(s[:m.start(1)]+sec+s[m.end(1):])
+ p=pathlib.Path(f"data/node{n}/config/config.toml")
+ s=p.read_text()
+ def update_section(section,key,value):
+  global s
+  m=re.search(rf'(?ms)^\[{section}\]\s*\n(.*?)(?=^\[|\Z)',s)
+  if not m: raise SystemExit(f"Missing [{section}] in {p}")
+  body,count=re.subn(rf'(?m)^{key}\s*=\s*".*"$',f'{key} = "{value}"',m.group(1),count=1)
+  if count!=1: raise SystemExit(f"Missing {key} in [{section}] of {p}")
+  s=s[:m.start(1)]+body+s[m.end(1):]
+ update_section("p2p","laddr","tcp://0.0.0.0:26656")
+ update_section("rpc","laddr","tcp://0.0.0.0:26657")
+ peers,count=re.subn(r'(?m)^persistent_peers\s*=\s*".*"$',f'persistent_peers = "{os.environ["PEERS"]}"',s,count=1)
+ if count!=1: raise SystemExit(f"Missing persistent_peers in {p}")
+ p.write_text(peers)
 print("Four validator homes configured.")
 PY
 echo "Run: docker compose up -d"
