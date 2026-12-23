@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
+const require=createRequire(import.meta.url);
+const VoinNode=require('../voin-node.js');
 import { createValidatorKeystore, openValidatorKeystore } from '../pqc/validator-keystore.mjs';
 import { selectValidatorCommittee, selectRoundLeader, validatorQuorum } from '../pqc/validator-selection.mjs';
 import { signFinalityVote, ValidatorVoteJournal, verifyFinalityCertificate } from '../pqc/finality.mjs';
@@ -66,4 +69,17 @@ test('persistent testnet node commits block only with verified PQC finality cert
  assert.equal(result.finalized,true);
  assert.equal(node.getBalance(sender.address),459n);
  assert.equal(node.getBalance(recipient.address),40n);
+});
+
+test('existing VOIN node entry point opens PQC engine only on testnet chain ID',async t=>{
+ const dir=await temp(t), x=await makeIdentity(dir,'node-validator');
+ const validators=[{address:x.identity.address,publicKey:x.created.publicKey},...Array.from({length:3},(_,i)=>{const b=Buffer.from(x.created.publicKey);return {address:'voinpqc1'+String(i+1).padStart(40,'0'),publicKey:x.created.publicKey};})];
+ const node=new VoinNode('voin-mainnet-1');
+ await assert.rejects(node.openPqcTestnet({filePath:path.join(dir,'mainnet.json'),validators}),/only be opened/);
+ const testnetNode=new VoinNode('voin-testnet-1');
+ // Registry entries must have distinct, valid public-key/address bindings; use four genuine identities.
+ const real=[];
+ for(let i=0;i<4;i++){const v=await makeIdentity(dir,'registry-'+i);real.push({address:v.identity.address,publicKey:v.created.publicKey});}
+ const engine=await testnetNode.openPqcTestnet({filePath:path.join(dir,'testnet.json'),validators:real});
+ assert.equal(engine.getBlocks().length,0);
 });
