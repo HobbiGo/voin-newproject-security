@@ -16,3 +16,6 @@ CREATE TABLE IF NOT EXISTS voin_accounts (
 
 CREATE INDEX IF NOT EXISTS voin_transactions_pending_idx
   ON voin_transactions(chain_id, admitted_at, tx_hash);
+
+ALTER TABLE voin_chain_meta
+  ADD COLUMN IF NOT EXISTS validator_set_hash text;
