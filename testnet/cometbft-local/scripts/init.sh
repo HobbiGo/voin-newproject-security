@@ -14,7 +14,7 @@ for n in 0 1 2 3; do IDS[$n]="$(docker run --rm -v "$(pwd)/data/node$n:/cometbft
 PEERS=""
 for n in 0 1 2 3; do
   [ -z "$PEERS" ] || PEERS+=","
-  PEERS+="\${IDS[$n]}@validator-$((n+1)):26656"
+  PEERS+="${IDS[$n]}@validator-$((n+1)):26656"
 done
 export PEERS
 python3 - <<'PY'
