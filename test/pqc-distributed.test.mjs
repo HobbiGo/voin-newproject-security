@@ -82,3 +82,13 @@ test('existing VOIN node entry point opens PQC engine only on testnet chain ID',
  const engine=await testnetNode.openPqcTestnet({filePath:path.join(dir,'testnet.json'),validators:real});
  assert.equal(engine.getBlocks().length,0);
 });
+
+test('persistent node rejects legacy bare vote arrays as a finality bypass',async t=>{
+ const dir=await temp(t), validators=[];
+ for(let i=0;i<4;i++){const x=await makeIdentity(dir,'legacy-guard-'+i);validators.push({address:x.identity.address,publicKey:x.created.publicKey});}
+ const node=await VoinPqcPersistentTestnetNode.open({filePath:path.join(dir,'state.json'),validators});
+ const proposal=node.createProposal();
+ await assert.rejects(node.commitBlock(proposal,[]),/PQC finality certificate is required/);
+ assert.equal(node.getBlocks().length,0);
+});
+
