@@ -12,7 +12,7 @@ on:
     branches: [main]
     paths:
       - "pqc/**"
-      - "test/pqc.test.mjs"
+      - "test/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/voin-pqc.yml"
