@@ -169,6 +169,7 @@ export class VoinPqcPersistentTestnetNode {
   }
 
   async commitBlock(proposal, certificate) {
+    if (Array.isArray(certificate)) throw new Error('Legacy vote arrays cannot finalize blocks; a verified BFT precommit QC is required');
     if (!proposal || proposal.version !== 2 || proposal.chainId !== this.chainId ||
         proposal.validatorSetHash !== this.#validatorSetHash || !Array.isArray(proposal.transactions) ||
         !certificate || typeof certificate !== 'object' || Array.isArray(certificate)) {
