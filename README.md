@@ -36,3 +36,13 @@ Install dependencies with `npm install` before running the tests. GitHub Actions
 The old server-side demo wallet, fixed PIN login, hardcoded JWT secret, wildcard CORS, and repository-wide static file serving have been removed from `server.js`. Legacy login, balance, and transfer demo endpoints return HTTP 410. The restricted API exposes only a health endpoint until client-side wallet authentication and audited transaction submission are implemented. Configure exact trusted browser origins using `CORS_ORIGINS`; see `.env.example`. Never put real secrets in `.env.example` or Git.
 
 A committed local SQLite database was removed from this branch and database files are now ignored. This does not erase earlier Git history or deployment copies. Rotate any real credentials that may have been exposed, invalidate old sessions, scan the full repository history and deployment environment, and remove leaked history using a reviewed repository-maintenance procedure before production.
+
+## PostgreSQL-backed PQC testnet ledger (experimental)
+
+The isolated PQC node can use a dedicated PostgreSQL testnet database instead of its local JSON snapshot:
+- Apply `migrations/001_testnet_transactional_ledger.sql` and `migrations/002_postgres_testnet_ledger_adapter.sql` to a dedicated testnet database.
+- Set `VOIN_TESTNET_DATABASE_URL` in the node runtime secret store and set `databaseUrlEnv` to that variable name in the validator config.
+- The node then loads account state, blocks, and pending transactions from PostgreSQL. Finalized block commits lock chain metadata and use a SERIALIZABLE database transaction for the block, transaction membership, account state, and chain height update.
+- `npm run test:pqc` includes mock-pool tests for transaction boundaries. These tests do not replace testing against a real PostgreSQL instance, multiple node processes, or crash/recovery scenarios.
+
+This is a testnet application-ledger adapter only. It does not complete the distributed BFT state machine, peer authentication, HSM/KMS signing, validator governance, or independent security review. It must not be used for mainnet or real balances.
