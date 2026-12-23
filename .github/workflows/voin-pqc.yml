@@ -4,7 +4,7 @@ on:
   pull_request:
     paths:
       - "pqc/**"
-      - "test/pqc.test.mjs"
+      - "test/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/voin-pqc.yml"
