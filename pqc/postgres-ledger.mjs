@@ -41,11 +41,26 @@ export class VoinPostgresTestnetLedger {
     if (result.rowCount !== 1) throw new Error('Unable to initialize VOIN testnet ledger');
   }
 
+  async bindValidatorSet(validatorSetHash) {
+    if (typeof validatorSetHash !== 'string' || !/^[a-f0-9]{64}$/.test(validatorSetHash)) throw new TypeError('Invalid validator-set hash');
+    const client = await this.#pool.connect();
+    try {
+      await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
+      const result = await client.query('SELECT validator_set_hash FROM voin_chain_meta WHERE chain_id = $1 FOR UPDATE', [this.#chainId]);
+      if (result.rowCount !== 1) throw new Error('Testnet chain metadata missing');
+      const existing = result.rows[0].validator_set_hash;
+      if (existing && existing !== validatorSetHash) throw new Error('PostgreSQL validator-set profile mismatch');
+      if (!existing) await client.query('UPDATE voin_chain_meta SET validator_set_hash = $2 WHERE chain_id = $1', [this.#chainId, validatorSetHash]);
+      await client.query('COMMIT');
+    } catch (error) { await client.query('ROLLBACK').catch(() => {}); throw error; }
+    finally { client.release(); }
+  }
+
   async loadState() {
     const client = await this.#pool.connect();
     try {
       await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
-      const meta = await client.query('SELECT committed_height FROM voin_chain_meta WHERE chain_id = $1', [this.#chainId]);
+      const meta = await client.query('SELECT committed_height, latest_block_hash FROM voin_chain_meta WHERE chain_id = $1', [this.#chainId]);
       if (meta.rowCount !== 1) throw new Error('Testnet chain metadata missing');
       const [accounts, blocks, pending] = await Promise.all([
         client.query('SELECT address, balance::text AS balance, nonce::text AS nonce FROM voin_accounts WHERE chain_id = $1', [this.#chainId]),
@@ -61,6 +76,11 @@ export class VoinPostgresTestnetLedger {
         if (!row.block_payload) throw new Error('Ledger contains a block without its canonical payload; refusing unsafe state reconstruction');
         return typeof row.block_payload === 'string' ? JSON.parse(row.block_payload) : row.block_payload;
       });
+      const committedHeight = Number(meta.rows[0].committed_height);
+      const latestHash = meta.rows[0].latest_block_hash;
+      if (committedHeight !== parsedBlocks.length || (committedHeight === 0 ? latestHash !== null : parsedBlocks.at(-1)?.hash !== latestHash)) {
+        throw new Error('PostgreSQL ledger metadata does not match the stored block history');
+      }
       const mempool = pending.rows.map(row => {
         const envelope = typeof row.payload === 'string' ? JSON.parse(row.payload) : row.payload;
         return { id: row.tx_hash, envelope, txData: envelope.txData };
