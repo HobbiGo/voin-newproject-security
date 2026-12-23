@@ -26,7 +26,7 @@ test('encrypted validator keystore signs locally and rejects wrong passphrase',a
 
 test('committee and round leader selection are deterministic and quorum is 2f+1',async t=>{
  const dir=await temp(t), entries=[];
- for(let i=0;i<5;i++){const x=await identity(dir,'v'+i);entries.push({address:x.identity.address,publicKey:x.created.publicKey});}
+ for(let i=0;i<5;i++){const x=await makeIdentity(dir,'v'+i);entries.push({address:x.identity.address,publicKey:x.created.publicKey});}
  const a=selectValidatorCommittee({seed:'testnet-seed',height:9,validators:entries,committeeSize:4});
  const b=selectValidatorCommittee({seed:'testnet-seed',height:9,validators:[...entries].reverse(),committeeSize:4});
  assert.deepEqual(a,b);
@@ -36,7 +36,7 @@ test('committee and round leader selection are deterministic and quorum is 2f+1'
 
 test('finality certificate needs quorum and vote journal prevents equivocation after restart',async t=>{
  const dir=await temp(t), signers=[];
- for(let i=0;i<4;i++){const x=await identity(dir,'v'+i);signers.push({created:x.created,identity:x.identity,journal:await ValidatorVoteJournal.open(path.join(dir,'journal-'+i+'.json'))});}
+ for(let i=0;i<4;i++){const x=await makeIdentity(dir,'v'+i);signers.push({created:x.created,identity:x.identity,journal:await ValidatorVoteJournal.open(path.join(dir,'journal-'+i+'.json'))});}
  const committee=signers.map(x=>({address:x.identity.address,publicKey:x.created.publicKey}));
  const proposal={version:2,chainId:'voin-testnet-1',height:1,previousHash:'0'.repeat(64),transactions:[]};
  const votes=await Promise.all(signers.slice(0,3).map(x=>signFinalityVote({proposal,round:0,identity:x.identity,journal:x.journal})));
@@ -47,7 +47,7 @@ test('finality certificate needs quorum and vote journal prevents equivocation a
 });
 
 test('peer RPC authenticates registered validator and routes a message',async t=>{
- const dir=await temp(t), sender=await identity(dir,'sender'), receiver=await identity(dir,'receiver');
+ const dir=await temp(t), sender=await makeIdentity(dir,'sender'), receiver=await makeIdentity(dir,'receiver');
  const server=createPqcPeerServer({identity:receiver.identity,peers:[{address:sender.identity.address,publicKey:sender.created.publicKey}],handlers:{ping:async({sender,payload})=>({from:sender,echo:payload.value})}});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  t.after(()=>new Promise(resolve=>server.close(resolve)));
@@ -57,7 +57,7 @@ test('peer RPC authenticates registered validator and routes a message',async t=
 
 test('persistent testnet node commits block only with verified PQC finality certificate',async t=>{
  const dir=await temp(t), signers=[];
- for(let i=0;i<4;i++){const x=await identity(dir,'validator-'+i);signers.push({created:x.created,identity:x.identity,journal:await ValidatorVoteJournal.open(path.join(dir,'vote-'+i+'.json'))});}
+ for(let i=0;i<4;i++){const x=await makeIdentity(dir,'validator-'+i);signers.push({created:x.created,identity:x.identity,journal:await ValidatorVoteJournal.open(path.join(dir,'vote-'+i+'.json'))});}
  const validators=signers.map(x=>({address:x.identity.address,publicKey:x.created.publicKey}));
  const node=await VoinPqcPersistentTestnetNode.open({filePath:path.join(dir,'state.json'),validators});
  const sender=new VoinPqcTestnetWallet(), recipient=new VoinPqcTestnetWallet();
@@ -73,9 +73,8 @@ test('persistent testnet node commits block only with verified PQC finality cert
 
 test('existing VOIN node entry point opens PQC engine only on testnet chain ID',async t=>{
  const dir=await temp(t), x=await makeIdentity(dir,'node-validator');
- const validators=[{address:x.identity.address,publicKey:x.created.publicKey},...Array.from({length:3},(_,i)=>{const b=Buffer.from(x.created.publicKey);return {address:'voinpqc1'+String(i+1).padStart(40,'0'),publicKey:x.created.publicKey};})];
  const node=new VoinNode('voin-mainnet-1');
- await assert.rejects(node.openPqcTestnet({filePath:path.join(dir,'mainnet.json'),validators}),/only be opened/);
+ await assert.rejects(node.openPqcTestnet({filePath:path.join(dir,'mainnet.json'),validators:[]}),/only be opened/);
  const testnetNode=new VoinNode('voin-testnet-1');
  // Registry entries must have distinct, valid public-key/address bindings; use four genuine identities.
  const real=[];
