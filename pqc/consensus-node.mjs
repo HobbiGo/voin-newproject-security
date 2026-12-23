@@ -47,17 +47,19 @@ export class VoinPqcPersistentTestnetNode {
   #validators;
   #validatorSetHash;
   #filePath;
+  #repository;
 
-  static async open({ filePath, chainId = 'voin-testnet-1', validators }) {
-    if (typeof filePath !== 'string' || !filePath) throw new TypeError('filePath required');
+  static async open({ filePath, chainId = 'voin-testnet-1', validators, repository }) {
+    if (!repository && (typeof filePath !== 'string' || !filePath)) throw new TypeError('filePath or testnet repository required');
     if (!Array.isArray(validators) || validators.length < 4) throw new RangeError('At least four testnet validators are required');
-    const node = new VoinPqcPersistentTestnetNode(filePath, chainId, validators);
+    const node = new VoinPqcPersistentTestnetNode(filePath, chainId, validators, repository);
     await node.#load();
     return node;
   }
 
-  constructor(filePath, chainId, validators) {
-    this.#filePath = path.resolve(filePath);
+  constructor(filePath, chainId, validators, repository) {
+    this.#filePath = filePath ? path.resolve(filePath) : null;
+    this.#repository = repository ?? null;
     this.chainId = chainId;
     this.#validator = new VoinPqcTestnetValidator({ chainId });
     this.#validators = new Map();
@@ -76,6 +78,15 @@ export class VoinPqcPersistentTestnetNode {
   getBlocks() { return this.#blocks.map(clone); }
 
   async #load() {
+    if (this.#repository) {
+      await this.#repository.bindValidatorSet(this.#validatorSetHash);
+      const state = await this.#repository.loadState();
+      this.#balances = new Map(state.balances.map(([k,v]) => [k, BigInt(v)]));
+      this.#nonces = new Map(state.nonces.map(([k,v]) => [k, BigInt(v)]));
+      this.#mempool = new Map(state.mempool.map(item => [item.id, item]));
+      this.#blocks = state.blocks;
+      return;
+    }
     await fs.mkdir(path.dirname(this.#filePath), { recursive: true });
     let raw;
     try { raw = await fs.readFile(this.#filePath, 'utf8'); }
@@ -109,7 +120,8 @@ export class VoinPqcPersistentTestnetNode {
     if (!/^voinpqc1[a-f0-9]{40}$/.test(address) || typeof amount !== 'bigint' || amount <= 0n) throw new TypeError('Invalid testnet faucet input');
     const balances = new Map(this.#balances);
     balances.set(address, (balances.get(address) ?? 0n) + amount);
-    await this.#persist({ balances });
+    if (this.#repository) await this.#repository.setTestnetAccount({ address, balance: balances.get(address), nonce: this.#nonces.get(address) ?? 0n });
+    else await this.#persist({ balances });
     this.#balances = balances;
   }
 
@@ -125,7 +137,8 @@ export class VoinPqcPersistentTestnetNode {
     if (this.getBalance(tx.sender) - pendingCost < BigInt(tx.amount) + BigInt(tx.fee)) throw new Error('Insufficient testnet balance');
     const mempool = new Map(this.#mempool);
     mempool.set(id, { id, envelope: clone(envelope), txData: clone(tx) });
-    await this.#persist({ mempool });
+    if (this.#repository) await this.#repository.admitTransaction({ id, envelope: clone(envelope), txData: clone(tx) });
+    else await this.#persist({ mempool });
     this.#mempool = mempool;
     return { accepted: true, id };
   }
@@ -188,7 +201,15 @@ export class VoinPqcPersistentTestnetNode {
     const mempool = new Map(this.#mempool);
     for (const id of seenTx) mempool.delete(id);
     const blocks = [...this.#blocks, block];
-    await this.#persist({ balances, nonces, mempool, blocks });
+    if (this.#repository) {
+      if (!hasFinalityCertificate) throw new Error('PostgreSQL ledger requires a verified PQC finality certificate');
+      await this.#repository.commitBlock({
+        block, proposal, transactions: proposal.transactions, balances, nonces,
+        mempoolIds: [...seenTx], certificate: votes
+      });
+    } else {
+      await this.#persist({ balances, nonces, mempool, blocks });
+    }
     this.#balances = balances; this.#nonces = nonces; this.#mempool = mempool; this.#blocks = blocks;
     return { committed: true, height: block.height, hash: block.hash, votes: hasFinalityCertificate ? certificateVotes.length : seenVoters.size, quorum: this.quorum, finalized: hasFinalityCertificate };
   }
