@@ -79,6 +79,7 @@ export class VoinPqcPersistentTestnetNode {
 
   async #load() {
     if (this.#repository) {
+      await this.#repository.bindValidatorSet(this.#validatorSetHash);
       const state = await this.#repository.loadState();
       this.#balances = new Map(state.balances.map(([k,v]) => [k, BigInt(v)]));
       this.#nonces = new Map(state.nonces.map(([k,v]) => [k, BigInt(v)]));
