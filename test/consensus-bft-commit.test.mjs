@@ -5,8 +5,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { generateSigningKeyPair, signMessage } from '../pqc/voin-pqc.mjs';
-import { VoinPqcPersistentTestnetNode } from '../pqc/consensus-node.mjs';
-import { createBftVote, assembleBftQC } from '../pqc/bft-rounds.mjs';
+import { VoinPqcPersistentTestnetNode, signPqcTestnetBftVote } from '../pqc/consensus-node.mjs';
+import { assembleBftQC } from '../pqc/bft-rounds.mjs';
 
 const enc = new TextEncoder();
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
@@ -21,6 +21,7 @@ function makeValidators() {
     return {
       address: 'voinpqc1' + createHash('sha256').update(kp.publicKey).digest('hex').slice(0, 40),
       publicKey: b64(kp.publicKey),
+      secretKey: b64(kp.secretKey),
       sign: message => signMessage(message, kp.secretKey)
     };
   });
@@ -42,9 +43,8 @@ async function makeNode(t) {
 
 function makeCertificate(proposal, identities, validators) {
   const blockHash = hash(proposal);
-  const votes = identities.slice(0, 3).map(identity => createBftVote({
-    chainId: proposal.chainId, height: proposal.height, round: 0,
-    phase: 'precommit', blockHash, identity
+  const votes = identities.slice(0, 3).map(identity => signPqcTestnetBftVote({
+    proposal, round: 0, phase: 'precommit', identity
   }));
   return assembleBftQC({ votes, committee: validators });
 }
