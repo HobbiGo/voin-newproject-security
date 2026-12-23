@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import { verifyMessage } from './voin-pqc.mjs';
 const enc=new TextEncoder(), canonical=v=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,canonical(v[k])])):v;
 const bytes=v=>enc.encode(JSON.stringify(canonical(v))), hash=v=>createHash('sha256').update(bytes(v)).digest('hex');
@@ -21,7 +22,7 @@ export class ValidatorVoteJournal {
     if(prior && prior!==blockHash)throw new Error('Double-vote prevented for height/round');
     if(prior===blockHash)return false;
     const next=new Map(this.#votes);next.set(key,blockHash);
-    await fs.mkdir(new URL('.', 'file://'+this.#file).pathname,{recursive:true}).catch(()=>{});
+    await fs.mkdir(path.dirname(path.resolve(this.#file)),{recursive:true});
     const tmp=this.#file+'.'+process.pid+'.tmp', h=await fs.open(tmp,'w',0o600);
     try{await h.writeFile(JSON.stringify({version:1,votes:[...next].map(([key,blockHash])=>({key,blockHash}))}));await h.sync();}finally{await h.close();}
     await fs.rename(tmp,this.#file);this.#votes=next;return true;
