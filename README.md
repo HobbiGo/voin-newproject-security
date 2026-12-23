@@ -1,6 +1,6 @@
 # VOIN 14 — Integrated Technology Ecosystem
 
-The repository now includes a responsive VOIN 14 dashboard blueprint covering 14 planned services across four divisions.
+The repository includes a responsive VOIN 14 dashboard blueprint covering 14 planned services across four divisions.
 
 - **Trust & Security:** Quantum, Shield, Identity, Vault
 - **Intelligence:** AI, Oracle, Analytics
@@ -9,4 +9,30 @@ The repository now includes a responsive VOIN 14 dashboard blueprint covering 14
 
 See [VOIN14-ARCHITECTURE.md](./VOIN14-ARCHITECTURE.md) for the architecture, implementation principles, and phased roadmap.
 
-**Important:** The dashboard is a blueprint preview. It does not mean all 14 services are implemented or production-ready. Simulated wallet/transfer behavior must not be presented as real on-chain activity. Security and post-quantum claims require implementation, integration, and independent testing.
+## Post-quantum prototype
+
+An isolated PQC prototype is available in `pqc/voin-pqc.mjs`:
+
+- ML-KEM-768 (NIST FIPS 203) for key encapsulation/shared-secret establishment.
+- ML-DSA-65 (NIST FIPS 204) for digital signatures.
+- Automated checks: `npm run test:pqc`.
+
+Install dependencies with `npm install` before running the tests. GitHub Actions runs the PQC prototype test suite on relevant pull requests and main-branch changes.
+
+**Important:** This is an experimental application-layer prototype, not a production wallet or blockchain migration. ML-KEM does not authenticate the peer by itself. The existing ECDSA/secp256k1 wallet, transaction format, validators, nodes, explorer, bridges, and clients have not been migrated. Do not store generated secret keys in the repository. The dashboard remains a blueprint preview, not proof that all 14 services are operational. No quantum-resistance claim is made until end-to-end integration, interoperability testing, key lifecycle controls, and independent cryptographic review are complete.
+
+## Testnet wallet migration and chain harness
+
+- `pqc/wallet-pqc.mjs`: ephemeral ML-DSA-65 testnet wallet and versioned transaction v2.
+- `pqc/wallet-migration.mjs`: dual-proof migration verifier; the legacy ECDSA wallet and new ML-DSA wallet must sign the same short-lived, chain-bound migration payload.
+- `pqc/validator-pqc.mjs`: testnet transaction signature and schema verification.
+- `pqc/testnet-chain.mjs`: in-memory testnet mempool, nonce/balance admission, versioned block hash/parent checks, and deterministic state execution.
+- `test/**`: primitive, wallet, migration, chain, and restricted-server regression tests.
+
+**Scope boundary:** the migration replay registry and chain state are in-memory prototypes, not durable consensus state. The chain harness does not implement validator quorum, finality, fork choice, peer-to-peer networking, persistent mempool, or reorganization handling. The existing production node remains ECDSA-only. Do not use this harness for real balances or production transactions.
+
+## API security posture
+
+The old server-side demo wallet, fixed PIN login, hardcoded JWT secret, wildcard CORS, and repository-wide static file serving have been removed from `server.js`. Legacy login, balance, and transfer demo endpoints return HTTP 410. The restricted API exposes only a health endpoint until client-side wallet authentication and audited transaction submission are implemented. Configure exact trusted browser origins using `CORS_ORIGINS`; see `.env.example`. Never put real secrets in `.env.example` or Git.
+
+A committed local SQLite database was removed from this branch and database files are now ignored. This does not erase earlier Git history or deployment copies. Rotate any real credentials that may have been exposed, invalidate old sessions, scan the full repository history and deployment environment, and remove leaked history using a reviewed repository-maintenance procedure before production.

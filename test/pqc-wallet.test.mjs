@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { VoinPqcTestnetWallet } from '../pqc/wallet-pqc.mjs';
+import { VoinPqcTestnetValidator } from '../pqc/validator-pqc.mjs';
+test('PQC testnet wallet signs a transaction accepted by validator',()=>{ const a=new VoinPqcTestnetWallet(), b=new VoinPqcTestnetWallet(), v=new VoinPqcTestnetValidator(); const tx=a.signTransaction({recipient:b.address,amount:'25',fee:'1',nonce:'1'}); assert.equal(v.verify(tx),true); assert.equal(v.accept(tx).accepted,true); });
+test('validator rejects altered transaction data',()=>{ const a=new VoinPqcTestnetWallet(), b=new VoinPqcTestnetWallet(), v=new VoinPqcTestnetValidator(); const tx=a.signTransaction({recipient:b.address,amount:'25',fee:'1',nonce:'1'}); assert.throws(()=>v.verify({...tx,txData:{...tx.txData,amount:'2500'}},),/signature/); });
+test('validator rejects wrong chain',()=>{ const a=new VoinPqcTestnetWallet(), b=new VoinPqcTestnetWallet(), v=new VoinPqcTestnetValidator(); const tx=a.signTransaction({recipient:b.address,amount:'25',fee:'1',nonce:'1'}); assert.throws(()=>v.verify({...tx,txData:{...tx.txData,chainId:'voin-mainnet-1'}}),/chain/); });
+test('validator rejects replayed and out-of-order nonce',()=>{ const a=new VoinPqcTestnetWallet(), b=new VoinPqcTestnetWallet(), v=new VoinPqcTestnetValidator(); const t1=a.signTransaction({recipient:b.address,amount:'25',fee:'1',nonce:'1'}), t2=a.signTransaction({recipient:b.address,amount:'25',fee:'1',nonce:'2'}); v.accept(t1); assert.throws(()=>v.accept(t1),/nonce/); assert.equal(v.accept(t2).accepted,true); });
+test('wallet rejects invalid recipient and amount',()=>{ const a=new VoinPqcTestnetWallet(); assert.throws(()=>a.signTransaction({recipient:'bad',amount:'1',fee:'0',nonce:'1'})); assert.throws(()=>a.signTransaction({recipient:'voinpqc1'+'a'.repeat(40),amount:'0',fee:'0',nonce:'1'})); });
