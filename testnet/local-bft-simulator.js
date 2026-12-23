@@ -21,7 +21,7 @@ function hash(value) {
 function genesis(chainId) {
   return { height: 0, view: 0, chainId, previousHash: '0'.repeat(64), payload: { type: 'genesis' } };
 }
-function blockHash(block) { return hash(block); }
+function blockHash(block) {\n  const { height, view, chainId, previousHash, payload } = block;\n  return hash({ height, view, chainId, previousHash, payload });\n}
 
 class LocalBftNetwork {
   constructor({ dataDir, chainId = 'voin-local-testnet-v1' }) {
@@ -59,7 +59,7 @@ class LocalBftNetwork {
     if (hash(ledger[0]) !== hash(genesis(this.chainId))) return false;
     for (let i = 1; i < ledger.length; i++) {
       const b = ledger[i], prev = ledger[i - 1];
-      if (b.height !== prev.height + 1 || b.previousHash !== blockHash(prev) || b.chainId !== this.chainId) return false;
+      if (b.height !== prev.height + 1 || b.previousHash !== blockHash(prev) || b.chainId !== this.chainId || b.hash !== blockHash(b)) return false;
     }
     return true;
   }
