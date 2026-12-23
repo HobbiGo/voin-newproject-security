@@ -149,7 +149,10 @@ export class VoinPqcPersistentTestnetNode {
     for (const vote of votes) {
       const pk = this.#validators.get(vote.validatorAddress);
       if (!pk || seenVoters.has(vote.validatorAddress)) throw new Error('Unknown or duplicate validator vote');
-      if (!verifyMessage(unb64(vote.signature, 'validator signature'), voteMessage(vote.validatorAddress), pk)) throw new Error('Invalid validator vote');
+      let validVote = false;
+      try { validVote = verifyMessage(unb64(vote.signature, 'validator signature'), voteMessage(vote.validatorAddress), pk); }
+      catch { validVote = false; }
+      if (!validVote) throw new Error('Invalid validator vote');
       seenVoters.add(vote.validatorAddress);
     }
     if (seenVoters.size < this.quorum) throw new Error('Validator quorum not reached');
