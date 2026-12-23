@@ -12,13 +12,16 @@ const decode = (value, field) => {
 };
 const encode = value => Buffer.from(value).toString('base64url');
 const quorumFor = count => Math.floor((2 * count) / 3) + 1;
+const addressOf = publicKey => 'voinpqc1' + createHash('sha256').update(publicKey).digest('hex').slice(0, 40);
 
 function validateCommittee(committee) {
   if (!Array.isArray(committee) || committee.length < 4) throw new RangeError('BFT testnet requires at least four validators');
   const map = new Map();
   for (const member of committee) {
     if (!member || typeof member.address !== 'string' || map.has(member.address)) throw new Error('Invalid or duplicate committee member');
-    map.set(member.address, decode(member.publicKey, 'committee public key'));
+    const publicKey = decode(member.publicKey, 'committee public key');
+    if (addressOf(publicKey) !== member.address) throw new Error('Committee address/public-key mismatch');
+    map.set(member.address, publicKey);
   }
   return map;
 }
@@ -29,6 +32,9 @@ function votePayload({ chainId, height, round, phase, blockHash, validatorAddres
   return { domain: 'VOIN-BFT-VOTE-v1', chainId, height, round, phase, blockHash, validatorAddress };
 }
 function viewChangePayload({ chainId, height, targetRound, validatorAddress, lockedQC }) {
+  if (typeof chainId !== 'string' || !Number.isSafeInteger(height) || height < 1 ||
+      !Number.isSafeInteger(targetRound) || targetRound < 1 || typeof validatorAddress !== 'string')
+    throw new TypeError('Invalid view-change fields');
   return {
     domain: 'VOIN-BFT-VIEW-CHANGE-v1', chainId, height, targetRound, validatorAddress,
     lockedQCHash: lockedQC ? hash(lockedQC) : null
@@ -94,7 +100,9 @@ export function createViewChange({ chainId, height, targetRound, lockedQC = null
 /** Verify a quorum of signed view changes and derive the highest lock the next proposer must preserve. */
 export function verifyViewChangeCertificate({ certificate, committee }) {
   const registry = validateCommittee(committee);
-  if (!certificate || certificate.type !== 'VOIN-BFT-VIEW-CHANGE-CERT-v1' || !Array.isArray(certificate.messages))
+  if (!certificate || certificate.type !== 'VOIN-BFT-VIEW-CHANGE-CERT-v1' || !Array.isArray(certificate.messages) ||
+      typeof certificate.chainId !== 'string' || !Number.isSafeInteger(certificate.height) || certificate.height < 1 ||
+      !Number.isSafeInteger(certificate.targetRound) || certificate.targetRound < 1)
     throw new TypeError('Invalid view-change certificate');
   const seen = new Set(), locks = [];
   for (const message of certificate.messages) {
