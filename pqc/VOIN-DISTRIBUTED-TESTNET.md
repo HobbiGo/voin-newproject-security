@@ -7,7 +7,9 @@ This branch adds an isolated distributed-testnet foundation. It does not switch 
 - `validator-selection.mjs`: deterministic committee and round-leader selection from a seed and registry snapshot. All nodes must agree on both inputs; registry governance and stake/eligibility rules are not implemented.
 - `finality.mjs`: ML-DSA finality votes, 2f+1 certificate verification, and durable anti-double-vote journal.
 - `peer-network.mjs`: signed JSON RPC, timestamp and nonce replay checks, HTTPS requirement for non-loopback peers. Deploy with mutual TLS, network ACLs, rate limits, monitoring, and persistent replay storage.
-- `consensus-node.mjs`: existing local persistent testnet state engine. It is still single-writer and its commit API is not yet wired to the network finality certificate.
+- `consensus-node.mjs`: persistent testnet state engine; block commit now verifies a 2f+1 finality certificate before state persistence.
+- `start-testnet-node.mjs`: launches an isolated testnet node process using a JSON configuration file, encrypted validator keystore, local state path, validator registry, and peer allowlist.
+- `voin-node.js`: adds `openPqcTestnet()` to the existing VOIN node entry point; it refuses any chain ID other than `voin-testnet-1` so the ECDSA mainnet ledger cannot be mixed with PQC testnet state.
 
 ## Important protocol status
 The modules are building blocks, **not a complete Byzantine Fault Tolerant consensus implementation**. There is no complete proposer/prevote/precommit state machine, timeout/view-change, equivocation evidence, slashing, membership governance, quorum intersection proof across committee changes, or Byzantine network simulation. Deterministic leader rotation alone is not a consensus protocol.
