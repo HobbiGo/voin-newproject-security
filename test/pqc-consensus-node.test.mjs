@@ -38,7 +38,7 @@ test('persistent node commits only after 2/3+1 ML-DSA validator quorum and reloa
 test('node rejects insufficient, duplicate, and invalid validator votes', async t => {
   const { node, identities } = await fixture(t);
   const proposal = node.createProposal();
-  assert.throws(() => node.commitBlock(proposal, identities.slice(0, 2).map(i => signPqcTestnetBlock(proposal, i))), /quorum/);
+  await assert.rejects(node.commitBlock(proposal, identities.slice(0, 2).map(i => signPqcTestnetBlock(proposal, i))), /quorum/);
   const badVotes = identities.slice(0, 3).map(i => signPqcTestnetBlock(proposal, i));
   badVotes[2] = badVotes[0];
   await assert.rejects(node.commitBlock(proposal, badVotes), /duplicate/);
