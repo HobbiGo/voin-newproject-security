@@ -4,9 +4,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { VoinPqcTestnetWallet } from '../pqc/wallet-pqc.mjs';
-import { createPqcTestnetValidatorIdentity, VoinPqcPersistentTestnetNode } from '../pqc/consensus-node.mjs';
+import { createPqcTestnetValidatorIdentity, VoinPqcPersistentTestnetNode, signPqcTestnetBftVote } from '../pqc/consensus-node.mjs';
 import { signFinalityVote, ValidatorVoteJournal } from '../pqc/finality.mjs';
 import { signMessage } from '../pqc/voin-pqc.mjs';
+import { assembleBftQC } from '../pqc/bft-rounds.mjs';
 
 async function fixture(t) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'voin-pqc-node-'));
@@ -16,6 +17,7 @@ async function fixture(t) {
     return {
       address: raw.address,
       publicKey: raw.publicKey,
+      secretKey: raw.secretKey,
       sign: message => signMessage(message, new Uint8Array(Buffer.from(raw.secretKey, 'base64url')))
     };
   });
@@ -33,10 +35,10 @@ test('persistent node commits only with a verified round-bound PQC finality cert
   const tx = sender.signTransaction({ recipient: recipient.address, amount: '125', fee: '2', nonce: '1' });
   await node.submitTransaction(tx);
   const proposal = node.createProposal();
-  const votes = await Promise.all(identities.slice(0, 3).map((identity, i) =>
-    signFinalityVote({ proposal, round: 0, identity, journal: journals[i] })
-  ));
-  const certificate = { type: 'VOIN-PQC-FINALITY-CERT-v1', round: 0, votes };
+  const votes = identities.slice(0, 3).map(identity =>
+    signPqcTestnetBftVote({ proposal, round: 0, phase: 'precommit', identity })
+  );
+  const certificate = assembleBftQC({ votes, committee: validators });
   const committed = await node.commitBlock(proposal, certificate);
   assert.equal(committed.finalized, true);
   assert.equal(committed.quorum, 3);
@@ -51,7 +53,7 @@ test('persistent node commits only with a verified round-bound PQC finality cert
 test('node rejects legacy vote arrays and rejects insufficient, duplicate, and invalid finality votes', async t => {
   const { node, identities, journals } = await fixture(t);
   const proposal = node.createProposal();
-  await assert.rejects(node.commitBlock(proposal, []), /PQC finality certificate is required/);
+  await assert.rejects(node.commitBlock(proposal, []), /verified BFT precommit QC is required/);
   const votes2 = await Promise.all(identities.slice(0, 2).map((identity, i) =>
     signFinalityVote({ proposal, round: 0, identity, journal: journals[i] })
   ));

@@ -47,6 +47,17 @@ The isolated PQC node can use a dedicated PostgreSQL testnet database instead of
 
 This is a testnet application-ledger adapter only. It does not complete the distributed BFT state machine, peer authentication, HSM/KMS signing, validator governance, or independent security review. It must not be used for mainnet or real balances.
 
+
+## BFT quorum and safe view-change integration (experimental testnet)
+
+- `pqc/bft-rounds.mjs` defines ML-DSA signed prevote/precommit messages bound to chain ID, height, round, phase, block hash, and validator identity.
+- Quorum certificates verify distinct registered validator signatures and require `floor(2N/3)+1` votes (3 of 4 for the four-validator test profile).
+- Signed view-change messages may carry a verified precommit lock QC. A view-change certificate requires quorum and derives the highest certified lock; the conservative proposal check refuses a conflicting block.
+- `pqc/consensus-node.mjs` now accepts only a BFT precommit QC for the exact proposal hash, chain, and height; legacy finality certificates and bare vote arrays are rejected. Rounds above zero must also carry a valid view-change certificate, and the proposal must preserve the highest certified lock. The verified certificates are persisted with the block and passed to the PostgreSQL adapter.
+- `test/bft-rounds.test.mjs` tests QC and view-change primitives. `test/consensus-bft-commit.test.mjs` tests the persistent node commit gate, later-round view-change requirement, and rejection of legacy finality bypass.
+
+**Important scope boundary:** this is an integrated commit authorization gate plus protocol primitives, not a complete BFT state machine. It does not yet implement proposer rotation, network message scheduling, timeout handling, automated view-change orchestration, or a durable signer lock journal connected to every validator process. The conservative lock rule prioritizes safety and can halt progress if the locked proposal cannot be recovered. No runtime test, live four-validator test, partition test, crash-recovery test, or Byzantine simulation has been executed in this environment. Do not treat this as production consensus or mainnet readiness.
+
 ## Validator peer security hardening (experimental testnet)
 
 - `pqc/peer-network.mjs`: signs the RPC method, exact path, sender identity, timestamp, nonce, and canonical payload digest with the registered validator ML-DSA identity.

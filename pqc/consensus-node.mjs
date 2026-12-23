@@ -4,7 +4,7 @@ import path from 'node:path';
 import { VoinPqcTestnetValidator } from './validator-pqc.mjs';
 import { canonicalTransactionBytes } from './wallet-pqc.mjs';
 import { generateSigningKeyPair, signMessage, verifyMessage } from './voin-pqc.mjs';
-import { verifyFinalityCertificate } from './finality.mjs';
+import { verifyBftQC, createBftVote, assertSafeBftProposal } from './bft-rounds.mjs';
 
 const enc = new TextEncoder();
 const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
@@ -31,6 +31,21 @@ export function signPqcTestnetBlock(proposal, identity) {
   const digest = hash(proposal);
   const vote = { domain: 'VOIN-PQC-BLOCK-VOTE-v1', chainId: proposal.chainId, height: proposal.height, proposalHash: digest, validatorAddress: identity.address };
   return { validatorAddress: identity.address, signature: b64(signMessage(bytes(vote), unb64(identity.secretKey, 'validator secret key'))) };
+}
+
+/** Sign a round/phase vote for the exact proposal using a local testnet validator identity. */
+export function signPqcTestnetBftVote({ proposal, round, phase = 'precommit', identity }) {
+  if (!proposal || typeof proposal !== 'object' || !identity || typeof identity.secretKey !== 'string') {
+    throw new TypeError('Proposal and local validator identity required');
+  }
+  return createBftVote({
+    chainId: proposal.chainId, height: proposal.height, round, phase,
+    blockHash: hash(proposal),
+    identity: {
+      address: identity.address,
+      sign: message => signMessage(message, unb64(identity.secretKey, 'validator secret key'))
+    }
+  });
 }
 
 /**
@@ -153,34 +168,40 @@ export class VoinPqcPersistentTestnetNode {
     };
   }
 
-  async commitBlock(proposal, votes) {
-    // Safety: a block must never be committed from a bare quorum of legacy block signatures.
-    // Only a verified, round-bound PQC finality certificate may authorize state transition.
-    if (Array.isArray(votes)) throw new Error('Legacy vote arrays cannot finalize blocks; a PQC finality certificate is required');
-    const hasFinalityCertificate = votes?.type === 'VOIN-PQC-FINALITY-CERT-v1';
-    if (!proposal || proposal.version !== 2 || proposal.chainId !== this.chainId || proposal.validatorSetHash !== this.#validatorSetHash || !Array.isArray(proposal.transactions) || (!Array.isArray(votes) && !hasFinalityCertificate)) throw new Error('Invalid block proposal');
-    const certificateVotes = hasFinalityCertificate ? votes.votes : votes;
-    if (hasFinalityCertificate) {
-      verifyFinalityCertificate({
-        proposal, round: votes.round, votes: certificateVotes,
-        committee: [...this.#validators].map(([address, publicKey]) => ({ address, publicKey: b64(publicKey) }))
-      });
+  async commitBlock(proposal, certificate) {
+    if (Array.isArray(certificate)) throw new Error('Legacy vote arrays cannot finalize blocks; a verified BFT precommit QC is required');
+    if (!proposal || proposal.version !== 2 || proposal.chainId !== this.chainId ||
+        proposal.validatorSetHash !== this.#validatorSetHash || !Array.isArray(proposal.transactions) ||
+        !certificate || typeof certificate !== 'object' || Array.isArray(certificate)) {
+      throw new Error('Invalid block proposal or finality certificate');
     }
     const previous = this.#blocks.at(-1);
-    if (proposal.height !== this.#blocks.length + 1 || proposal.previousHash !== (previous?.hash ?? ZERO_HASH)) throw new Error('Invalid block height or parent');
-    const proposalHash = hash(proposal);
-    const seenVoters = new Set();
-    const voteMessage = address => bytes({ domain: 'VOIN-PQC-BLOCK-VOTE-v1', chainId: this.chainId, height: proposal.height, proposalHash, validatorAddress: address });
-    for (const vote of (hasFinalityCertificate ? [] : certificateVotes)) {
-      const pk = this.#validators.get(vote.validatorAddress);
-      if (!pk || seenVoters.has(vote.validatorAddress)) throw new Error('Unknown or duplicate validator vote');
-      let validVote = false;
-      try { validVote = verifyMessage(unb64(vote.signature, 'validator signature'), voteMessage(vote.validatorAddress), pk); }
-      catch { validVote = false; }
-      if (!validVote) throw new Error('Invalid validator vote');
-      seenVoters.add(vote.validatorAddress);
+    if (proposal.height !== this.#blocks.length + 1 ||
+        proposal.previousHash !== (previous?.hash ?? ZERO_HASH)) {
+      throw new Error('Invalid block height or parent');
     }
-    if (!hasFinalityCertificate && seenVoters.size < this.quorum) throw new Error('Validator quorum not reached');
+
+    const proposalDigest = hash(proposal);
+    const committee = [...this.#validators].map(([address, publicKey]) => ({ address, publicKey: b64(publicKey) }));
+    if (certificate.type !== 'VOIN-BFT-QC-v1') {
+      throw new Error('Only a verified VOIN BFT precommit QC may finalize a block');
+    }
+    const verified = verifyBftQC({ qc: certificate, committee });
+    if (verified.phase !== 'precommit' || verified.chainId !== this.chainId ||
+        verified.height !== proposal.height || verified.blockHash !== proposalDigest) {
+      throw new Error('BFT precommit QC does not certify this exact proposal');
+    }
+    if (verified.round > 0) {
+      if (!certificate.viewChangeCertificate) throw new Error('A certified view-change is required for rounds above zero');
+      assertSafeBftProposal({
+        proposal: { chainId: this.chainId, height: proposal.height, round: verified.round, blockHash: proposalDigest },
+        viewChangeCertificate: certificate.viewChangeCertificate,
+        committee
+      });
+    }
+    const certificateVotes = certificate.votes;
+    const verifiedRound = verified.round;
+    const certificateType = certificate.type;
 
     const balances = new Map(this.#balances), nonces = new Map(this.#nonces), seenTx = new Set();
     for (const item of proposal.transactions) {
@@ -197,20 +218,28 @@ export class VoinPqcPersistentTestnetNode {
       balances.set(tx.recipient, (balances.get(tx.recipient) ?? 0n) + amount);
       nonces.set(tx.sender, expected);
     }
-    const block = { ...clone(proposal), votes: clone(certificateVotes), ...(hasFinalityCertificate ? { finalityCertificate: { type: votes.type, round: votes.round } } : {}), hash: proposalHash };
+    const block = {
+      ...clone(proposal), votes: clone(certificateVotes),
+      finalityCertificate: { type: certificateType, round: verifiedRound },
+      ...(certificate.viewChangeCertificate ? { viewChangeCertificate: clone(certificate.viewChangeCertificate) } : {}),
+      hash: proposalDigest
+    };
     const mempool = new Map(this.#mempool);
     for (const id of seenTx) mempool.delete(id);
     const blocks = [...this.#blocks, block];
     if (this.#repository) {
-      if (!hasFinalityCertificate) throw new Error('PostgreSQL ledger requires a verified PQC finality certificate');
       await this.#repository.commitBlock({
         block, proposal, transactions: proposal.transactions, balances, nonces,
-        mempoolIds: [...seenTx], certificate: votes
+        mempoolIds: [...seenTx], certificate
       });
     } else {
       await this.#persist({ balances, nonces, mempool, blocks });
     }
     this.#balances = balances; this.#nonces = nonces; this.#mempool = mempool; this.#blocks = blocks;
-    return { committed: true, height: block.height, hash: block.hash, votes: hasFinalityCertificate ? certificateVotes.length : seenVoters.size, quorum: this.quorum, finalized: hasFinalityCertificate };
+    return {
+      committed: true, height: block.height, hash: block.hash,
+      votes: certificateVotes.length, quorum: this.quorum, finalized: true,
+      certificateType, round: verifiedRound
+    };
   }
 }
