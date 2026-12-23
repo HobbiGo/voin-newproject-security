@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { generateSigningKeyPair, signMessage } from '../pqc/voin-pqc.mjs';
 import { VoinPqcPersistentTestnetNode, signPqcTestnetBftVote } from '../pqc/consensus-node.mjs';
-import { assembleBftQC } from '../pqc/bft-rounds.mjs';
+import { assembleBftQC, createViewChange } from '../pqc/bft-rounds.mjs';
 
 const enc = new TextEncoder();
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object'
@@ -41,10 +41,10 @@ async function makeNode(t) {
   return { node, identities, validators };
 }
 
-function makeCertificate(proposal, identities, validators) {
+function makeCertificate(proposal, identities, validators, round = 0) {
   const blockHash = hash(proposal);
   const votes = identities.slice(0, 3).map(identity => signPqcTestnetBftVote({
-    proposal, round: 0, phase: 'precommit', identity
+    proposal, round, phase: 'precommit', identity
   }));
   return assembleBftQC({ votes, committee: validators });
 }
@@ -76,5 +76,38 @@ test('persistent node refuses a QC with fewer than three distinct validators', a
   const qc = makeCertificate(proposal, identities, validators);
   const short = { ...qc, votes: qc.votes.slice(0, 2) };
   await assert.rejects(node.commitBlock(proposal, short), /quorum not reached/);
+  assert.equal(node.getBlocks().length, 0);
+});
+
+test('rounds above zero require a certified view-change and preserve its lock', async t => {
+  const { node, identities, validators } = await makeNode(t);
+  const proposal = node.createProposal();
+  const blockHash = hash(proposal);
+  const lockVotes = identities.slice(0, 3).map(identity => signPqcTestnetBftVote({
+    proposal, round: 1, phase: 'precommit', identity
+  }));
+  const lockQC = assembleBftQC({ votes: lockVotes, committee: validators });
+  const messages = identities.slice(0, 3).map(identity => createViewChange({
+    chainId: proposal.chainId, height: proposal.height, targetRound: 2,
+    lockedQC: lockQC, committee: validators, identity
+  }));
+  const viewChangeCertificate = {
+    type: 'VOIN-BFT-VIEW-CHANGE-CERT-v1', chainId: proposal.chainId,
+    height: proposal.height, targetRound: 2, messages
+  };
+  const qcAtRoundTwo = makeCertificate(proposal, identities, validators, 2);
+  await assert.rejects(node.commitBlock(proposal, qcAtRoundTwo), /view-change is required/);
+  const withViewChange = { ...qcAtRoundTwo, viewChangeCertificate };
+  const result = await node.commitBlock(proposal, withViewChange);
+  assert.equal(result.round, 2);
+  assert.equal(result.finalized, true);
+});
+
+test('legacy finality certificate cannot bypass the BFT QC commit gate', async t => {
+  const { node } = await makeNode(t);
+  const proposal = node.createProposal();
+  await assert.rejects(node.commitBlock(proposal, {
+    type: 'VOIN-PQC-FINALITY-CERT-v1', round: 0, votes: []
+  }), /Only a verified VOIN BFT precommit QC/);
   assert.equal(node.getBlocks().length, 0);
 });
