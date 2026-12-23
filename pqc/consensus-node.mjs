@@ -4,6 +4,7 @@ import path from 'node:path';
 import { VoinPqcTestnetValidator } from './validator-pqc.mjs';
 import { canonicalTransactionBytes } from './wallet-pqc.mjs';
 import { generateSigningKeyPair, signMessage, verifyMessage } from './voin-pqc.mjs';
+import { verifyFinalityCertificate } from './finality.mjs';
 
 const enc = new TextEncoder();
 const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
@@ -140,13 +141,21 @@ export class VoinPqcPersistentTestnetNode {
   }
 
   async commitBlock(proposal, votes) {
-    if (!proposal || proposal.version !== 2 || proposal.chainId !== this.chainId || proposal.validatorSetHash !== this.#validatorSetHash || !Array.isArray(proposal.transactions) || !Array.isArray(votes)) throw new Error('Invalid block proposal');
+    const hasFinalityCertificate = !Array.isArray(votes) && votes?.type === 'VOIN-PQC-FINALITY-CERT-v1';
+    if (!proposal || proposal.version !== 2 || proposal.chainId !== this.chainId || proposal.validatorSetHash !== this.#validatorSetHash || !Array.isArray(proposal.transactions) || (!Array.isArray(votes) && !hasFinalityCertificate)) throw new Error('Invalid block proposal');
+    const certificateVotes = hasFinalityCertificate ? votes.votes : votes;
+    if (hasFinalityCertificate) {
+      verifyFinalityCertificate({
+        proposal, round: votes.round, votes: certificateVotes,
+        committee: [...this.#validators].map(([address, publicKey]) => ({ address, publicKey: b64(publicKey) }))
+      });
+    }
     const previous = this.#blocks.at(-1);
     if (proposal.height !== this.#blocks.length + 1 || proposal.previousHash !== (previous?.hash ?? ZERO_HASH)) throw new Error('Invalid block height or parent');
     const proposalHash = hash(proposal);
     const seenVoters = new Set();
     const voteMessage = address => bytes({ domain: 'VOIN-PQC-BLOCK-VOTE-v1', chainId: this.chainId, height: proposal.height, proposalHash, validatorAddress: address });
-    for (const vote of votes) {
+    for (const vote of (hasFinalityCertificate ? [] : certificateVotes)) {
       const pk = this.#validators.get(vote.validatorAddress);
       if (!pk || seenVoters.has(vote.validatorAddress)) throw new Error('Unknown or duplicate validator vote');
       let validVote = false;
@@ -155,7 +164,7 @@ export class VoinPqcPersistentTestnetNode {
       if (!validVote) throw new Error('Invalid validator vote');
       seenVoters.add(vote.validatorAddress);
     }
-    if (seenVoters.size < this.quorum) throw new Error('Validator quorum not reached');
+    if (!hasFinalityCertificate && seenVoters.size < this.quorum) throw new Error('Validator quorum not reached');
 
     const balances = new Map(this.#balances), nonces = new Map(this.#nonces), seenTx = new Set();
     for (const item of proposal.transactions) {
@@ -172,12 +181,12 @@ export class VoinPqcPersistentTestnetNode {
       balances.set(tx.recipient, (balances.get(tx.recipient) ?? 0n) + amount);
       nonces.set(tx.sender, expected);
     }
-    const block = { ...clone(proposal), votes: clone(votes), hash: proposalHash };
+    const block = { ...clone(proposal), votes: clone(certificateVotes), ...(hasFinalityCertificate ? { finalityCertificate: { type: votes.type, round: votes.round } } : {}), hash: proposalHash };
     const mempool = new Map(this.#mempool);
     for (const id of seenTx) mempool.delete(id);
     const blocks = [...this.#blocks, block];
     await this.#persist({ balances, nonces, mempool, blocks });
     this.#balances = balances; this.#nonces = nonces; this.#mempool = mempool; this.#blocks = blocks;
-    return { committed: true, height: block.height, hash: block.hash, votes: seenVoters.size, quorum: this.quorum };
+    return { committed: true, height: block.height, hash: block.hash, votes: hasFinalityCertificate ? certificateVotes.length : seenVoters.size, quorum: this.quorum, finalized: hasFinalityCertificate };
   }
 }
