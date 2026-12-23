@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createValidatorKeystore, openValidatorKeystore } from '../pqc/validator-keystore.mjs';
+import { selectValidatorCommittee, selectRoundLeader, validatorQuorum } from '../pqc/validator-selection.mjs';
+import { signFinalityVote, ValidatorVoteJournal, verifyFinalityCertificate } from '../pqc/finality.mjs';
+import { createPqcPeerServer, sendPqcPeerRequest } from '../pqc/peer-network.mjs';
+import { VoinPqcPersistentTestnetNode } from '../pqc/consensus-node.mjs';
+import { VoinPqcTestnetWallet } from '../pqc/wallet-pqc.mjs';
+
+const passphrase='testnet-only-passphrase-with-adequate-length';
+async function temp(t){const d=await mkdtemp(path.join(os.tmpdir(),'voin-distributed-'));t.after(()=>rm(d,{recursive:true,force:true}));return d;}
+async function identity(dir,name){const file=path.join(dir,name+'.json');const created=await createValidatorKeystore({filePath:file,passphrase});return {created,identity:await openValidatorKeystore({filePath:file,passphrase})};}
+
+test('encrypted validator keystore signs locally and rejects wrong passphrase',async t=>{
+ const dir=await temp(t), {created,identity}=await identity(dir,'validator');
+ assert.equal(identity.address,created.address);
+ assert.equal(typeof identity.sign,'function');
+ await assert.rejects(openValidatorKeystore({filePath:created.filePath,passphrase:'wrong-passphrase-which-is-long-enough'}));
+});
+
+test('committee and round leader selection are deterministic and quorum is 2f+1',async t=>{
+ const dir=await temp(t), entries=[];
+ for(let i=0;i<5;i++){const x=await identity(dir,'v'+i);entries.push({address:x.identity.address,publicKey:x.created.publicKey});}
+ const a=selectValidatorCommittee({seed:'testnet-seed',height:9,validators:entries,committeeSize:4});
+ const b=selectValidatorCommittee({seed:'testnet-seed',height:9,validators:[...entries].reverse(),committeeSize:4});
+ assert.deepEqual(a,b);
+ assert.equal(selectRoundLeader({seed:'testnet-seed',height:9,round:0,committee:a}).address,selectRoundLeader({seed:'testnet-seed',height:9,round:0,committee:a}).address);
+ assert.equal(validatorQuorum(4),3);
+});
+
+test('finality certificate needs quorum and vote journal prevents equivocation after restart',async t=>{
+ const dir=await temp(t), signers=[];
+ for(let i=0;i<4;i++){const x=await identity(dir,'v'+i);signers.push({created:x.created,identity:x.identity,journal:await ValidatorVoteJournal.open(path.join(dir,'journal-'+i+'.json'))});}
+ const committee=signers.map(x=>({address:x.identity.address,publicKey:x.created.publicKey}));
+ const proposal={version:2,chainId:'voin-testnet-1',height:1,previousHash:'0'.repeat(64),transactions:[]};
+ const votes=await Promise.all(signers.slice(0,3).map(x=>signFinalityVote({proposal,round:0,identity:x.identity,journal:x.journal})));
+ assert.equal(verifyFinalityCertificate({proposal,round:0,votes,committee}).finalized,true);
+ assert.throws(()=>verifyFinalityCertificate({proposal,round:0,votes:votes.slice(0,2),committee}),/quorum/);
+ const other={...proposal,transactions:[{id:'different'}]};
+ await assert.rejects(signFinalityVote({proposal:other,round:0,identity:signers[0].identity,journal:await ValidatorVoteJournal.open(path.join(dir,'journal-0.json'))}),/Double-vote/);
+});
+
+test('peer RPC authenticates registered validator and routes a message',async t=>{
+ const dir=await temp(t), sender=await identity(dir,'sender'), receiver=await identity(dir,'receiver');
+ const server=createPqcPeerServer({identity:receiver.identity,peers:[{address:sender.identity.address,publicKey:sender.created.publicKey}],handlers:{ping:async({sender,payload})=>({from:sender,echo:payload.value})}});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>new Promise(resolve=>server.close(resolve)));
+ const result=await sendPqcPeerRequest({url:'http://127.0.0.1:'+server.address().port,identity:sender.identity,action:'ping',payload:{value:'hello'}});
+ assert.deepEqual(result,{from:sender.identity.address,echo:'hello'});
+});
+
+test('persistent testnet node commits block only with verified PQC finality certificate',async t=>{
+ const dir=await temp(t), signers=[];
+ for(let i=0;i<4;i++){const x=await identity(dir,'validator-'+i);signers.push({created:x.created,identity:x.identity,journal:await ValidatorVoteJournal.open(path.join(dir,'vote-'+i+'.json'))});}
+ const validators=signers.map(x=>({address:x.identity.address,publicKey:x.created.publicKey}));
+ const node=await VoinPqcPersistentTestnetNode.open({filePath:path.join(dir,'state.json'),validators});
+ const sender=new VoinPqcTestnetWallet(), recipient=new VoinPqcTestnetWallet();
+ await node.fundTestnetAccount(sender.address,500n);
+ await node.submitTransaction(sender.signTransaction({recipient:recipient.address,amount:'40',fee:'1',nonce:'1'}));
+ const proposal=node.createProposal();
+ const votes=await Promise.all(signers.slice(0,3).map(x=>signFinalityVote({proposal,round:0,identity:x.identity,journal:x.journal})));
+ const result=await node.commitBlock(proposal,{type:'VOIN-PQC-FINALITY-CERT-v1',round:0,votes});
+ assert.equal(result.finalized,true);
+ assert.equal(node.getBalance(sender.address),459n);
+ assert.equal(node.getBalance(recipient.address),40n);
+});
