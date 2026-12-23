@@ -9,6 +9,10 @@ function address(pk) { return 'voinpqc1' + createHash('sha256').update(pk).diges
 export class VoinPqcTestnetWallet {
   #secretKey;
   constructor(kp = generateSigningKeyPair()) { this.#secretKey = kp.secretKey; this.publicKey = b64(kp.publicKey); this.address = address(kp.publicKey); this.algorithm = 'ML-DSA-65'; this.network = 'testnet'; }
+  signMigration(payload) {
+    if (!payload || payload.domain !== 'VOIN-WALLET-MIGRATION-v1') throw new Error('Invalid migration domain');
+    return b64(signMessage(canonicalTransactionBytes(payload), this.#secretKey));
+  }
   signTransaction({ recipient, amount, fee, nonce }) {
     if (typeof recipient !== 'string' || !/^voinpqc1[a-f0-9]{40}$/.test(recipient)) throw new TypeError('Invalid PQC testnet recipient');
     for (const [k,v] of Object.entries({amount,fee,nonce})) if (typeof v !== 'string' || !/^(0|[1-9][0-9]{0,29})$/.test(v)) throw new TypeError('Invalid '+k);
