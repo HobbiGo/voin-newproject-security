@@ -141,7 +141,10 @@ export class VoinPqcPersistentTestnetNode {
   }
 
   async commitBlock(proposal, votes) {
-    const hasFinalityCertificate = !Array.isArray(votes) && votes?.type === 'VOIN-PQC-FINALITY-CERT-v1';
+    // Safety: a block must never be committed from a bare quorum of legacy block signatures.
+    // Only a verified, round-bound PQC finality certificate may authorize state transition.
+    if (Array.isArray(votes)) throw new Error('Legacy vote arrays cannot finalize blocks; a PQC finality certificate is required');
+    const hasFinalityCertificate = votes?.type === 'VOIN-PQC-FINALITY-CERT-v1';
     if (!proposal || proposal.version !== 2 || proposal.chainId !== this.chainId || proposal.validatorSetHash !== this.#validatorSetHash || !Array.isArray(proposal.transactions) || (!Array.isArray(votes) && !hasFinalityCertificate)) throw new Error('Invalid block proposal');
     const certificateVotes = hasFinalityCertificate ? votes.votes : votes;
     if (hasFinalityCertificate) {
