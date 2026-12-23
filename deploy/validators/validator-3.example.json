@@ -1,0 +1,44 @@
+{
+  "chainId": "voin-testnet-1",
+  "nodeId": "validator-3",
+  "host": "0.0.0.0",
+  "port": 7403,
+  "statePath": "/var/lib/voin/validator-3/state.json",
+  "keystorePath": "/run/voin/validator-3/keystore.enc",
+  "passphraseEnv": "VOIN_VALIDATOR_3_PASSPHRASE",
+  "kmsKeyRefEnv": "VOIN_KMS_KEY_REF_3",
+  "databaseUrlEnv": "VOIN_TESTNET_DATABASE_URL",
+  "validators": [
+    {
+      "address": "REPLACE_VALIDATOR-1_ADDRESS",
+      "publicKey": "REPLACE_VALIDATOR-1_MLDSA65_PUBLIC_KEY_BASE64"
+    },
+    {
+      "address": "REPLACE_VALIDATOR-2_ADDRESS",
+      "publicKey": "REPLACE_VALIDATOR-2_MLDSA65_PUBLIC_KEY_BASE64"
+    },
+    {
+      "address": "REPLACE_VALIDATOR-3_ADDRESS",
+      "publicKey": "REPLACE_VALIDATOR-3_MLDSA65_PUBLIC_KEY_BASE64"
+    },
+    {
+      "address": "REPLACE_VALIDATOR-4_ADDRESS",
+      "publicKey": "REPLACE_VALIDATOR-4_MLDSA65_PUBLIC_KEY_BASE64"
+    }
+  ],
+  "peers": [
+    {
+      "id": "validator-1",
+      "url": "https://validator-1.example.invalid:7401"
+    },
+    {
+      "id": "validator-2",
+      "url": "https://validator-2.example.invalid:7402"
+    },
+    {
+      "id": "validator-4",
+      "url": "https://validator-4.example.invalid:7404"
+    }
+  ],
+  "note": "EXAMPLE ONLY. Replace public keys and .invalid peer URLs in secure deployment configuration. No private keys or credentials belong here."
+}
