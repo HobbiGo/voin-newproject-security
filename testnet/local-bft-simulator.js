@@ -21,7 +21,8 @@ function hash(value) {
 function genesis(chainId) {
   return { height: 0, view: 0, chainId, previousHash: '0'.repeat(64), payload: { type: 'genesis' } };
 }
-function blockHash(block) {\n  const { height, view, chainId, previousHash, payload } = block;\n  return hash({ height, view, chainId, previousHash, payload });\n}
+function blockHash(block) {
+  const { height, view, chainId, previousHash, payload } = block;\n  return hash({ height, view, chainId, previousHash, payload });\n}
 
 class LocalBftNetwork {
   constructor({ dataDir, chainId = 'voin-local-testnet-v1' }) {
