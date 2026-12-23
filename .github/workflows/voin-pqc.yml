@@ -1,0 +1,33 @@
+name: VOIN Post-Quantum Cryptography Tests
+
+on:
+  pull_request:
+    paths:
+      - "**"
+      - "**"
+  push:
+    branches: [main]
+    paths:
+      - "pqc/**"
+      - "test/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/voin-pqc.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pqc-prototype-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies and refresh lockfile in runner
+        run: npm install --no-audit --no-fund
+      - name: Run PQC prototype tests
+        run: npm run test:pqc
