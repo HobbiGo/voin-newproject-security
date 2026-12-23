@@ -25,7 +25,8 @@ export class VoinWalletMigrationVerifier {
   if(!legacyKey.verify(digest,legacySignature)) throw new Error('Legacy ECDSA proof invalid');
   const pqcPk=decode(payload.newPqcPublicKey,'new PQC public key'); const sig=decode(pqcSignature,'PQC migration signature');
   if(pqcAddress(pqcPk)!==payload.newPqcAddress) throw new Error('PQC destination address mismatch');
-  if(!verifyMessage(sig,migrationBytes(payload),pqcPk)) throw new Error('New ML-DSA proof invalid');
+  let pqcValid=false; try { pqcValid=verifyMessage(sig,migrationBytes(payload),pqcPk); } catch { pqcValid=false; }
+  if(!pqcValid) throw new Error('New ML-DSA proof invalid');
   this.#usedNonces.add(payload.nonce); this.#migratedLegacyKeys.add(payload.legacyPublicKey);
   return Object.freeze({verified:true,legacyPublicKey:payload.legacyPublicKey,newAddress:payload.newPqcAddress,chainId:this.chainId});
  }
