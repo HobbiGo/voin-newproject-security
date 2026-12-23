@@ -17,14 +17,14 @@ The sample JSON files use reserved `.invalid` DNS names and are deliberately non
 
 ## Database
 
-Apply `migrations/001_testnet_transactional_ledger.sql` to a dedicated PostgreSQL TESTNET database. All block commit work must execute in one database transaction at SERIALIZABLE isolation:
+Apply `migrations/001_testnet_transactional_ledger.sql` and then `migrations/002_postgres_testnet_ledger_adapter.sql` to a dedicated PostgreSQL TESTNET database. The second migration adds account state and the canonical block payload required by the node adapter. All block commit work must execute in one database transaction at SERIALIZABLE isolation:
 1. Lock the chain metadata row with SELECT ... FOR UPDATE.
 2. Verify expected next height and parent hash.
 3. Insert block and ordered transaction references.
 4. Update committed height/hash.
 5. Commit; on serialization failure retry the whole transaction with bounded backoff.
 
-The schema alone is not an implementation of the application repository adapter. Do not report transactional consensus integration until the node uses this database path and multi-process tests verify it.
+The node can be started with `databaseUrlEnv: "VOIN_TESTNET_DATABASE_URL"` in its testnet config; set that environment variable only in the runtime secret store. `pqc/start-testnet-node.mjs` then uses `pqc/postgres-ledger.mjs` for durable account, mempool, block, and transaction state. The adapter uses a SERIALIZABLE transaction and locks the chain metadata row before checking height/parent and committing the block and account updates atomically. Serialization/deadlock errors are marked retryable; the caller must retry the entire commit operation with bounded backoff. This is an application-ledger integration prototype, not a complete distributed BFT consensus implementation. Run real PostgreSQL integration and multi-process crash-recovery tests before treating it as validated.
 
 ## HSM/KMS
 
