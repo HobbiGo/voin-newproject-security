@@ -3,11 +3,8 @@ name: VOIN Post-Quantum Cryptography Tests
 on:
   pull_request:
     paths:
-      - "pqc/**"
-      - "test/**"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/voin-pqc.yml"
+      - "**"
+      - "**"
   push:
     branches: [main]
     paths:
