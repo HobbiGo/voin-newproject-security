@@ -108,3 +108,12 @@ Acceptance requires zero conflicting committed hashes at the same height, determ
 | 7 | ML-DSA wallet envelopes and dual-signature migration | NIST-vector tests, replay/downgrade tests, independent crypto review |
 
 No stage is considered complete because files or configuration were merely added. Each gate requires executed test evidence. No mainnet deployment, real funds, or paid cloud provisioning is authorized by this ADR.
+
+
+## Protocol references to validate during implementation
+
+- CometBFT's specification describes BFT state-machine replication and commits supported by more than two-thirds of validator voting power: https://github.com/cometbft/cometbft/blob/main/spec/README.md
+- The ABCI++ application requirements distinguish candidate execution in `FinalizeBlock` from durable persistence in `Commit`; application state must be persisted during `Commit`: https://github.com/cometbft/cometbft/blob/main/spec/abci/abci%2B%2B_app_requirements.md
+- The command-line guide documents local testnet initialization and notes that four validators are needed to tolerate one validator being unavailable: https://github.com/cometbft/cometbft/blob/main/docs/core/using-cometbft.md
+
+These upstream documents are references, not evidence that VOIN has integrated or tested CometBFT. Pin and review a specific release before writing deployment configuration.
