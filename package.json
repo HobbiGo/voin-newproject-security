@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "server.js",
   "scripts": {
-    "test:pqc": "node --test test/pqc.test.mjs"
+    "test:pqc": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@noble/post-quantum": "0.8.1",
