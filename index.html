@@ -3,213 +3,90 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>VOIN Web4 Dashboard (JWT Security)</title>
+<meta name="theme-color" content="#081321">
+<title>VOIN 14 | Integrated Technology Ecosystem</title>
 <style>
-  :root { --bg:#0b1020; --card:#111a2e; --fg:#e6edf3; --acc:#4ade80; --border:#1f2a44; --muted:#94a3b8; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background-color: var(--bg); color: var(--fg); font-family: ui-monospace, monospace; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
-  
-  .login-container { display: flex; flex-direction: column; align-items: center; background: var(--card); padding: 40px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.5); width: 100%; max-width: 400px; }
-  .login-container h1 { color: var(--acc); margin-bottom: 10px; font-size: 24px; }
-  .login-container p { color: var(--muted); font-size: 12px; margin-bottom: 20px; text-align: center; }
-  .login-container input { width: 100%; padding: 15px; background: var(--bg); border: 1px solid var(--border); color: #fff; border-radius: 6px; margin-bottom: 15px; text-align: center; letter-spacing: 5px; font-size: 18px; }
-  .login-container button { width: 100%; padding: 15px; background: var(--acc); color: #000; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 16px; }
-  
-  .dashboard { width: 100%; max-width: 800px; display: none; padding: 20px; }
-  .header { text-align: center; margin-bottom: 30px; }
-  .header h1 { color: var(--acc); font-size: 24px; margin-bottom: 5px; }
-  .header p { color: var(--muted); font-size: 12px; }
-  .balance-card { background: linear-gradient(135deg, #111a2e, #1a243b); border: 1px solid var(--border); padding: 25px; border-radius: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
-  .balance-info h3 { font-size: 12px; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; }
-  .balance-info h2 { font-size: 36px; color: #fff; }
-  .balance-info span { color: var(--acc); font-size: 18px; }
-  .nonce-info { text-align: right; font-size: 12px; color: var(--muted); }
-  .nonce-info strong { color: #fff; display: block; font-size: 16px; margin-top: 5px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
-  .card h3 { font-size: 14px; margin-bottom: 15px; color: #fff; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
-  input { width: 100%; background: var(--bg); border: 1px solid var(--border); color: #fff; padding: 12px; border-radius: 6px; margin-bottom: 10px; font-family: inherit; }
-  button { width: 100%; background: var(--acc); color: #000; border: none; padding: 12px; border-radius: 6px; font-weight: bold; cursor: pointer; }
-  .btn-logout { background: #f87171; color: #fff; margin-top: 20px; }
-  .chat-box { height: 200px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 10px; font-size: 12px; }
-  .msg-user { color: var(--muted); text-align: right; margin-bottom: 8px; }
-  .msg-ai { color: var(--acc); margin-bottom: 8px; }
+:root{--bg:#081321;--panel:#101f33;--panel2:#14263d;--line:#263a55;--text:#edf3fa;--muted:#9aacc1;--blue:#72b7ff;--cyan:#55d6d0;--amber:#f2c879;--green:#8bd8ad}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0%,#183553 0,transparent 34%),var(--bg);color:var(--text);font:15px Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:inherit;text-decoration:none}.shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+aside{border-right:1px solid var(--line);padding:28px 18px;background:rgba(7,17,30,.72)}
+.brand{display:flex;align-items:center;gap:12px;margin:0 0 34px}.mark{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#5cced0,#397bd5);display:grid;place-items:center;color:#071321;font-weight:900;font-size:18px}.brand strong{display:block;letter-spacing:.16em;font-size:17px}.brand small{color:var(--muted);font-size:10px;letter-spacing:.13em}
+.nav-label{font-size:10px;letter-spacing:.16em;color:#71869f;margin:25px 10px 10px}.nav a{display:flex;gap:11px;padding:11px 12px;border-radius:9px;color:#b8c7d8;font-size:13px}.nav a.active,.nav a:hover{background:#172b43;color:white}.nav .dot{width:7px;height:7px;border-radius:50%;background:var(--cyan);margin-top:5px}
+main{padding:32px clamp(18px,4vw,56px) 60px;max-width:1500px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:30px}.eyebrow{font-size:11px;letter-spacing:.2em;color:var(--cyan);font-weight:700}.top h1{font-size:clamp(27px,4vw,42px);margin:8px 0 7px;letter-spacing:-.04em}.sub{color:var(--muted);max-width:680px;line-height:1.6}.version{border:1px solid var(--line);background:#102239;padding:9px 13px;border-radius:99px;color:#c4d4e5;font-size:11px;white-space:nowrap}
+.notice{display:flex;gap:12px;align-items:flex-start;padding:15px 17px;border:1px solid #6c5931;background:#322a1b66;border-radius:12px;color:#f1d9a8;font-size:12px;line-height:1.55;margin:24px 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:22px 0 32px}.stat{padding:18px;border:1px solid var(--line);border-radius:13px;background:linear-gradient(145deg,#13263c,#0e1b2c)}.stat span{display:block;color:var(--muted);font-size:11px}.stat strong{display:block;font-size:27px;margin-top:7px}
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:30px 0 15px}.section-head h2{margin:0;font-size:20px}.section-head p{margin:5px 0 0;color:var(--muted);font-size:12px}.search{background:#0e1c2d;border:1px solid var(--line);border-radius:9px;padding:10px 12px;color:var(--text);width:min(270px,100%);font:inherit;font-size:12px;outline:none}.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.group{border:1px solid var(--line);border-radius:15px;padding:17px;background:rgba(15,30,48,.86)}.group-title{display:flex;align-items:center;gap:10px;margin-bottom:14px}.group-icon{width:32px;height:32px;border-radius:9px;background:#1a3853;display:grid;place-items:center;color:var(--cyan);font-weight:800}.group-title h3{margin:0;font-size:13px;letter-spacing:.08em}.group-title p{margin:3px 0 0;color:var(--muted);font-size:10px}.services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.service{border:1px solid #263a52;border-radius:10px;padding:12px;background:#0d1b2b;min-height:116px}.service-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.service h4{font-size:12px;margin:0}.num{color:#718aa5;font-size:10px}.service p{font-size:11px;color:var(--muted);line-height:1.45;margin:9px 0}.status{display:inline-flex;align-items:center;gap:6px;font-size:9px;color:#f0d59d;background:#49391f88;border:1px solid #69532d;padding:4px 7px;border-radius:99px}.status:before{content:"";width:5px;height:5px;border-radius:50%;background:var(--amber)}
+.roadmap{margin-top:32px;border:1px solid var(--line);border-radius:14px;padding:19px;background:#101f31}.roadmap h2{font-size:17px;margin:0 0 15px}.phases{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.phase{border-left:2px solid #4c9fd5;padding:4px 10px}.phase b{font-size:11px}.phase p{font-size:10px;color:var(--muted);line-height:1.5;margin:6px 0 0}.foot{color:#6f849c;font-size:10px;text-align:center;margin-top:30px}
+@media(max-width:850px){.shell{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:13px 17px}.brand{margin:0}.nav{display:flex;overflow:auto;gap:4px;margin-top:12px}.nav-label{display:none}.nav a{white-space:nowrap;padding:9px}.nav a:not(.active){display:none}main{padding-top:24px}.groups{grid-template-columns:1fr}}
+@media(max-width:540px){.top{align-items:flex-start;flex-direction:column}.stats{gap:8px}.stat{padding:13px}.stat strong{font-size:22px}.services{grid-template-columns:1fr}.service{min-height:auto}.section-head{align-items:flex-start;flex-direction:column}.search{width:100%}.phases{grid-template-columns:1fr 1fr}.version{align-self:flex-start}}
 </style>
 </head>
 <body>
-
-<div class="login-container" id="loginScreen">
-  <h1>🔐 VOIN SECURITY</h1>
-  <p>Masukkan PIN untuk mendapatkan akses (JWT)</p>
-  <input type="password" id="loginPin" placeholder="******" maxlength="12" onkeypress="if(event.key==='Enter') login()">
-  <button onclick="login()">Buka Dashboard</button>
+<div class="shell">
+<aside>
+  <div class="brand"><div class="mark">V</div><div><strong>VOIN</strong><small>INTEGRATED ECOSYSTEM</small></div></div>
+  <div class="nav-label">WORKSPACE</div>
+  <nav class="nav">
+    <a class="active" href="#overview"><span class="dot"></span> Overview</a>
+    <a href="#divisions">14 Technology Services</a>
+    <a href="#roadmap">Development Roadmap</a>
+  </nav>
+  <div class="nav-label">PLATFORM STATUS</div>
+  <div style="padding:10px 12px;color:#9aacc1;font-size:11px;line-height:1.7">Dashboard preview<br><strong style="color:#f2c879">Modules not yet integrated</strong></div>
+</aside>
+<main id="overview">
+  <div class="top"><div><div class="eyebrow">ONE CONNECTED DIGITAL ECOSYSTEM</div><h1>VOIN 14</h1><p class="sub">Satu ekosistem teknologi dengan 14 layanan dalam empat divisi. Setiap modul dikembangkan secara bertahap, diuji, dan dihubungkan melalui fondasi VOIN.</p></div><div class="version">ECOSYSTEM BLUEPRINT · v1.0</div></div>
+  <div class="notice"><strong>!</strong><div><b>Status transparan:</b> Halaman ini adalah dashboard rancangan/preview. Kartu layanan belum berarti sistemnya sudah aktif. Saldo, transfer, jaringan blockchain, AI produksi, dan keamanan pascakuantum tidak ditampilkan sebagai fitur aktif sebelum integrasi serta pengujian nyata selesai.</div></div>
+  <div class="stats">
+    <div class="stat"><span>TOTAL LAYANAN</span><strong>14</strong></div>
+    <div class="stat"><span>DIVISI UTAMA</span><strong>04</strong></div>
+    <div class="stat"><span>STATUS IMPLEMENTASI</span><strong style="font-size:19px;color:#f2c879">Blueprint</strong></div>
+  </div>
+  <div class="section-head" id="divisions"><div><h2>Technology divisions</h2><p>Empat kelompok layanan yang saling terhubung.</p></div><input class="search" id="serviceSearch" type="search" placeholder="Cari layanan VOIN..." aria-label="Cari layanan VOIN"></div>
+  <div class="groups" id="groups">
+    <section class="group"><div class="group-title"><div class="group-icon">01</div><div><h3>TRUST & SECURITY</h3><p>Identitas, perlindungan, dan kepercayaan digital</p></div></div><div class="services">
+      <article class="service"><div class="service-top"><h4>VOIN Quantum</h4><span class="num">01</span></div><p>Rencana migrasi kriptografi pascakuantum dan kesiapan menghadapi ancaman masa depan.</p><span class="status">Direncanakan</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Shield</h4><span class="num">02</span></div><p>Kontrol keamanan aplikasi, akses, konfigurasi, dan pemantauan insiden.</p><span class="status">Direncanakan</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Identity</h4><span class="num">03</span></div><p>Identitas digital, autentikasi, dan verifikasi dengan perlindungan privasi.</p><span class="status">Direncanakan</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Vault</h4><span class="num">04</span></div><p>Penyimpanan dokumen dan data dengan enkripsi serta pengaturan hak akses.</p><span class="status">Direncanakan</span></article>
+    </div></section>
+    <section class="group"><div class="group-title"><div class="group-icon">02</div><div><h3>INTELLIGENCE</h3><p>Analisis, otomasi, dan integrasi data</p></div></div><div class="services">
+      <article class="service"><div class="service-top"><h4>VOIN AI</h4><span class="num">05</span></div><p>Asisten AI untuk membantu analisis dan alur kerja ekosistem.</p><span class="status">Direncanakan</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Oracle</h4><span class="num">06</span></div><p>Penghubung data eksternal dengan validasi sumber dan integritas data.</p><span class="status">Direncanakan</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Analytics</h4><span class="num">07</span></div><p>Dasbor metrik, laporan, dan analisis aktivitas sistem.</p><span class="status">Direncanakan</span></article>
+    </div></section>
+    <section class="group"><div class="group-title"><div class="group-icon">03</div><div><h3>DIGITAL INFRASTRUCTURE</h3><p>Jaringan, komputasi, dan konektivitas</p></div></div><div class="services">
+      <article class="service"><div class="service-top"><h4>VOIN Chain</h4><span class="num">08</span></div><p>Fondasi blockchain, pencatatan transaksi, dan integrasi jaringan yang terukur.</p><span class="status">Perlu validasi</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Cloud</h4><span class="num">09</span></div><p>Layanan komputasi, penyimpanan, dan infrastruktur aplikasi.</p><span class="status">Direncanakan</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Connect</h4><span class="num">10</span></div><p>Konektivitas API, Web3, dan perangkat IoT dengan kontrol akses.</p><span class="status">Direncanakan</span></article>
+    </div></section>
+    <section class="group"><div class="group-title"><div class="group-icon">04</div><div><h3>REAL-WORLD SERVICES</h3><p>Penerapan teknologi untuk kebutuhan nyata</p></div></div><div class="services">
+      <article class="service"><div class="service-top"><h4>VOIN Track</h4><span class="num">11</span></div><p>Pelacakan kendaraan, pengiriman, dan status logistik.</p><span class="status">Direncanakan</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Asset</h4><span class="num">12</span></div><p>Pencatatan dan verifikasi aset digital maupun aset dunia nyata.</p><span class="status">Direncanakan</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Pay</h4><span class="num">13</span></div><p>Rancangan infrastruktur pembayaran dengan kepatuhan dan keamanan.</p><span class="status">Direncanakan</span></article>
+      <article class="service"><div class="service-top"><h4>VOIN Governance</h4><span class="num">14</span></div><p>Tata kelola, proposal, dan pemungutan suara digital yang dapat diaudit.</p><span class="status">Direncanakan</span></article>
+    </div></section>
+  </div>
+  <section class="roadmap" id="roadmap"><h2>Implementation roadmap</h2><div class="phases">
+    <div class="phase"><b>PHASE 1 · FOUNDATION</b><p>Audit keamanan, autentikasi, fondasi chain, dan rancangan Quantum.</p></div>
+    <div class="phase"><b>PHASE 2 · INTELLIGENCE</b><p>Identity, Vault, AI, Oracle, dan Analytics.</p></div>
+    <div class="phase"><b>PHASE 3 · INFRASTRUCTURE</b><p>Cloud, Connect, API, dan integrasi layanan.</p></div>
+    <div class="phase"><b>PHASE 4 · REAL WORLD</b><p>Track, Asset, Pay, dan Governance setelah uji kelayakan.</p></div>
+  </div></section>
+  <div class="foot">VOIN 14 · Integrated Technology Ecosystem · Dashboard blueprint, not a production security certification.</div>
+</main>
 </div>
-
-<div class="dashboard" id="dashboardScreen">
-  <div class="header">
-    <h1>🌐 VOIN WEB4 DASHBOARD</h1>
-    <p>Status: Terautentikasi via JWT Token</p>
-  </div>
-  <div class="balance-card">
-    <div class="balance-info">
-      <h3>Total Saldo Dompet</h3>
-      <h2 id="saldoTampil">Memuat...</h2>
-    </div>
-    <div class="nonce-info">
-      Status Jaringan<br>
-      <strong>● AKTIF</strong>
-      Nonce: <span id="nonceTampil">-</span>
-    </div>
-  </div>
-  <div class="grid">
-    <div class="card">
-      <h3>💸 Transfer VOIN</h3>
-      <input type="text" id="recipient" placeholder="Alamat Penerima">
-      <input type="number" id="amount" placeholder="Jumlah" value="100">
-      <input type="number" id="fee" placeholder="Biaya" value="1">
-      <input type="number" id="nonceInput" placeholder="Nonce" value="7">
-      <button onclick="kirimTransfer()">Kirim Transaksi</button>
-      <button class="btn-logout" onclick="logout()">Keluar (Logout)</button>
-    </div>
-    <div class="card">
-      <h3>🧠 VOIN AI Assistant</h3>
-      <div class="chat-box" id="chatBox">
-        <div class="msg-ai">[AI]: Halo! Saya siap membantu. Anda bisa bertanya tentang saldo atau analisis transaksi.</div>
-      </div>
-      <input type="text" id="chatInput" placeholder="Tanya AI..." onkeypress="if(event.key==='Enter') kirimChat()">
-      <button onclick="kirimChat()" style="background: #1f2a44; color: #fff;">Kirim Pesan AI</button>
-    </div>
-  </div>
-</div>
-
 <script>
-  var apiBase = window.location.origin;
-  // Ambil token dari memory session browser
-  var authToken = sessionStorage.getItem('voin_token');
-
-  // 1. Fungsi Login (Minta Token ke Server)
-  async function login() {
-    var pin = document.getElementById("loginPin").value;
-    if (!pin) return alert("Masukkan PIN!");
-
-    try {
-      const response = await fetch(apiBase + '/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: pin })
-      });
-      
-      const data = await response.json();
-      
-      if (data.success) {
-        authToken = data.token;
-        sessionStorage.setItem('voin_token', authToken); // Simpan token di browser
-        document.getElementById("loginScreen").style.display = "none";
-        document.getElementById("dashboardScreen").style.display = "block";
-        muatSaldo();
-      } else {
-        alert("❌ " + data.message);
-      }
-    } catch (e) {
-      alert("Gagal terhubung ke server.");
-    }
-  }
-
-  // 2. Fungsi Logout (Hapus Token)
-  function logout() {
-    authToken = null;
-    sessionStorage.removeItem('voin_token');
-    document.getElementById("loginPin").value = "";
-    document.getElementById("dashboardScreen").style.display = "none";
-    document.getElementById("loginScreen").style.display = "flex";
-  }
-
-  // 3. Muat Saldo (Kirim Token di Header)
-  async function muatSaldo() {
-    if (!authToken) return;
-    try {
-      const response = await fetch(apiBase + '/api/balance', {
-        headers: { 'Authorization': 'Bearer ' + authToken }
-      });
-      const data = await response.json();
-      if (data.success) {
-        document.getElementById('saldoTampil').innerHTML = data.balance + ' <span>VOIN</span>';
-        document.getElementById('nonceTampil').innerText = data.nonce;
-        document.getElementById('nonceInput').value = Number(data.nonce) + 1;
-      } else {
-        logout(); // Jika token invalid, tendang ke login
-      }
-    } catch (e) {
-      document.getElementById('saldoTampil').innerText = "Error Koneksi";
-    }
-  }
-
-  // 4. Kirim Transfer (Kirim Token di Header)
-  async function kirimTransfer() {
-    if (!authToken) return logout();
-
-    var recipient = document.getElementById("recipient").value;
-    var amount = document.getElementById("amount").value;
-    var fee = document.getElementById("fee").value;
-    var nonce = document.getElementById("nonceInput").value;
-
-    if (!recipient) return alert("Alamat penerima harus diisi!");
-
-    try {
-      const response = await fetch(apiBase + '/api/transfer', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + authToken
-        },
-        body: JSON.stringify({ recipient, amount, fee, nonce })
-      });
-      
-      const data = await response.json();
-      if (data.success) {
-        alert("✅ " + data.message);
-        muatSaldo();
-      } else {
-        alert("❌ Gagal: " + data.message);
-      }
-    } catch (error) {
-      alert("❌ Koneksi terputus.");
-    }
-  }
-
-  // 5. Chat AI
-  async function kirimChat() {
-    var input = document.getElementById("chatInput");
-    var chatBox = document.getElementById("chatBox");
-    var teks = input.value;
-    if (teks === "") return;
-
-    chatBox.innerHTML += "<div class='msg-user'>[User]: " + teks + "</div>";
-    input.value = "";
-    chatBox.scrollTop = chatBox.scrollHeight;
-
-    try {
-      const response = await fetch(apiBase + '/api/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: teks })
-      });
-      const data = await response.json();
-      chatBox.innerHTML += "<div class='msg-ai'>" + data.reply + "</div>";
-      chatBox.scrollTop = chatBox.scrollHeight;
-    } catch (e) {
-      chatBox.innerHTML += "<div class='msg-ai' style='color:red;'>[Error]: Koneksi terputus.</div>";
-    }
-  }
-
-  // Cek apakah user sudah punya token saat halaman dibuka
-  if (authToken) {
-    document.getElementById("loginScreen").style.display = "none";
-    document.getElementById("dashboardScreen").style.display = "block";
-    muatSaldo();
-  }
+(function(){
+  const search=document.getElementById('serviceSearch');
+  const cards=Array.from(document.querySelectorAll('.service'));
+  const groups=Array.from(document.querySelectorAll('.group'));
+  search.addEventListener('input',function(){
+    const q=search.value.trim().toLowerCase();
+    cards.forEach(function(card){card.hidden=!card.textContent.toLowerCase().includes(q)});
+    groups.forEach(function(group){group.hidden=!Array.from(group.querySelectorAll('.service')).some(function(card){return !card.hidden})});
+  });
+})();
 </script>
-
 </body>
 </html>
