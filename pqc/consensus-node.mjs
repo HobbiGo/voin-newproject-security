@@ -5,7 +5,7 @@ import { VoinPqcTestnetValidator } from './validator-pqc.mjs';
 import { canonicalTransactionBytes } from './wallet-pqc.mjs';
 import { generateSigningKeyPair, signMessage, verifyMessage } from './voin-pqc.mjs';
 import { verifyFinalityCertificate } from './finality.mjs';
-import { verifyBftQC } from './bft-rounds.mjs';
+import { verifyBftQC, createBftVote } from './bft-rounds.mjs';
 
 const enc = new TextEncoder();
 const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
@@ -32,6 +32,21 @@ export function signPqcTestnetBlock(proposal, identity) {
   const digest = hash(proposal);
   const vote = { domain: 'VOIN-PQC-BLOCK-VOTE-v1', chainId: proposal.chainId, height: proposal.height, proposalHash: digest, validatorAddress: identity.address };
   return { validatorAddress: identity.address, signature: b64(signMessage(bytes(vote), unb64(identity.secretKey, 'validator secret key'))) };
+}
+
+/** Sign a round/phase vote for the exact proposal using a local testnet validator identity. */
+export function signPqcTestnetBftVote({ proposal, round, phase = 'precommit', identity }) {
+  if (!proposal || typeof proposal !== 'object' || !identity || typeof identity.secretKey !== 'string') {
+    throw new TypeError('Proposal and local validator identity required');
+  }
+  return createBftVote({
+    chainId: proposal.chainId, height: proposal.height, round, phase,
+    blockHash: hash(proposal),
+    identity: {
+      address: identity.address,
+      sign: message => signMessage(message, unb64(identity.secretKey, 'validator secret key'))
+    }
+  });
 }
 
 /**
