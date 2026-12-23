@@ -4,8 +4,7 @@ import path from 'node:path';
 import { VoinPqcTestnetValidator } from './validator-pqc.mjs';
 import { canonicalTransactionBytes } from './wallet-pqc.mjs';
 import { generateSigningKeyPair, signMessage, verifyMessage } from './voin-pqc.mjs';
-import { verifyFinalityCertificate } from './finality.mjs';
-import { verifyBftQC, createBftVote } from './bft-rounds.mjs';
+import { verifyBftQC, createBftVote, assertSafeBftProposal } from './bft-rounds.mjs';
 
 const enc = new TextEncoder();
 const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
@@ -183,30 +182,25 @@ export class VoinPqcPersistentTestnetNode {
 
     const proposalDigest = hash(proposal);
     const committee = [...this.#validators].map(([address, publicKey]) => ({ address, publicKey: b64(publicKey) }));
-    let certificateVotes;
-    let verifiedRound;
-    let certificateType;
-
-    if (certificate.type === 'VOIN-BFT-QC-v1') {
-      const verified = verifyBftQC({ qc: certificate, committee });
-      if (verified.phase !== 'precommit' || verified.chainId !== this.chainId ||
-          verified.height !== proposal.height || verified.blockHash !== proposalDigest) {
-        throw new Error('BFT precommit QC does not certify this exact proposal');
-      }
-      certificateVotes = certificate.votes;
-      verifiedRound = verified.round;
-      certificateType = certificate.type;
-    } else if (certificate.type === 'VOIN-PQC-FINALITY-CERT-v1') {
-      const verified = verifyFinalityCertificate({
-        proposal, round: certificate.round, votes: certificate.votes, committee
-      });
-      if (!verified.finalized) throw new Error('PQC finality certificate was not finalized');
-      certificateVotes = certificate.votes;
-      verifiedRound = certificate.round;
-      certificateType = certificate.type;
-    } else {
-      throw new Error('Unsupported finality certificate; a verified BFT precommit QC is required');
+    if (certificate.type !== 'VOIN-BFT-QC-v1') {
+      throw new Error('Only a verified VOIN BFT precommit QC may finalize a block');
     }
+    const verified = verifyBftQC({ qc: certificate, committee });
+    if (verified.phase !== 'precommit' || verified.chainId !== this.chainId ||
+        verified.height !== proposal.height || verified.blockHash !== proposalDigest) {
+      throw new Error('BFT precommit QC does not certify this exact proposal');
+    }
+    if (verified.round > 0) {
+      if (!certificate.viewChangeCertificate) throw new Error('A certified view-change is required for rounds above zero');
+      assertSafeBftProposal({
+        proposal: { chainId: this.chainId, height: proposal.height, round: verified.round, blockHash: proposalDigest },
+        viewChangeCertificate: certificate.viewChangeCertificate,
+        committee
+      });
+    }
+    const certificateVotes = certificate.votes;
+    const verifiedRound = verified.round;
+    const certificateType = certificate.type;
 
     const balances = new Map(this.#balances), nonces = new Map(this.#nonces), seenTx = new Set();
     for (const item of proposal.transactions) {
@@ -226,6 +220,7 @@ export class VoinPqcPersistentTestnetNode {
     const block = {
       ...clone(proposal), votes: clone(certificateVotes),
       finalityCertificate: { type: certificateType, round: verifiedRound },
+      ...(certificate.viewChangeCertificate ? { viewChangeCertificate: clone(certificate.viewChangeCertificate) } : {}),
       hash: proposalDigest
     };
     const mempool = new Map(this.#mempool);
