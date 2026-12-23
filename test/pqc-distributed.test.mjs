@@ -12,10 +12,10 @@ import { VoinPqcTestnetWallet } from '../pqc/wallet-pqc.mjs';
 
 const passphrase='testnet-only-passphrase-with-adequate-length';
 async function temp(t){const d=await mkdtemp(path.join(os.tmpdir(),'voin-distributed-'));t.after(()=>rm(d,{recursive:true,force:true}));return d;}
-async function identity(dir,name){const file=path.join(dir,name+'.json');const created=await createValidatorKeystore({filePath:file,passphrase});return {created,identity:await openValidatorKeystore({filePath:file,passphrase})};}
+async function makeIdentity(dir,name){const file=path.join(dir,name+'.json');const created=await createValidatorKeystore({filePath:file,passphrase});return {created,identity:await openValidatorKeystore({filePath:file,passphrase})};}
 
 test('encrypted validator keystore signs locally and rejects wrong passphrase',async t=>{
- const dir=await temp(t), {created,identity}=await identity(dir,'validator');
+ const dir=await temp(t), {created,identity}=await makeIdentity(dir,'validator');
  assert.equal(identity.address,created.address);
  assert.equal(typeof identity.sign,'function');
  await assert.rejects(openValidatorKeystore({filePath:created.filePath,passphrase:'wrong-passphrase-which-is-long-enough'}));
