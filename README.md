@@ -47,6 +47,16 @@ The isolated PQC node can use a dedicated PostgreSQL testnet database instead of
 
 This is a testnet application-ledger adapter only. It does not complete the distributed BFT state machine, peer authentication, HSM/KMS signing, validator governance, or independent security review. It must not be used for mainnet or real balances.
 
+
+## BFT quorum and safe view-change primitives (experimental testnet)
+
+- `pqc/bft-rounds.mjs` defines signed ML-DSA prevote/precommit messages bound to chain ID, height, round, phase, block hash, and validator identity.
+- Quorum certificates verify distinct registered validator signatures and require `floor(2N/3)+1` votes (3 of 4 for the four-validator test profile).
+- View-change messages are signed and may carry a verified precommit lock QC. A view-change certificate requires quorum and derives the highest certified lock; the conservative proposal check refuses to propose a conflicting block.
+- `test/bft-rounds.test.mjs` covers quorum thresholds, duplicate/forged votes, lock preservation, and conflicting same-round locks.
+
+**Important scope boundary:** these are consensus protocol building blocks, not a complete integrated BFT state machine. They are not yet wired into `VoinPqcPersistentTestnetNode.commitBlock`, peer RPC scheduling, timeout handling, proposer rotation, durable anti-double-vote journaling, or recovery after process crashes. The conservative lock rule favors safety and can halt progress if a locked proposal cannot be recovered. No 3/4 live validator test, partition test, Byzantine simulation, or runtime test has been executed in this environment. Do not treat this as production consensus or mainnet readiness.
+
 ## Validator peer security hardening (experimental testnet)
 
 - `pqc/peer-network.mjs`: signs the RPC method, exact path, sender identity, timestamp, nonce, and canonical payload digest with the registered validator ML-DSA identity.
