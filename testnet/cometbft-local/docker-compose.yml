@@ -1,0 +1,35 @@
+name: voin-cometbft-local
+
+services:
+  validator-1:
+    image: cometbft/cometbft:v0.38.26
+    command: ["start", "--home", "/cometbft"]
+    volumes: ["./data/node0:/cometbft"]
+    ports: ["127.0.0.1:26657:26657"]
+    networks: [voin]
+    restart: unless-stopped
+  validator-2:
+    image: cometbft/cometbft:v0.38.26
+    command: ["start", "--home", "/cometbft"]
+    volumes: ["./data/node1:/cometbft"]
+    ports: ["127.0.0.1:26658:26657"]
+    networks: [voin]
+    restart: unless-stopped
+  validator-3:
+    image: cometbft/cometbft:v0.38.26
+    command: ["start", "--home", "/cometbft"]
+    volumes: ["./data/node2:/cometbft"]
+    ports: ["127.0.0.1:26659:26657"]
+    networks: [voin]
+    restart: unless-stopped
+  validator-4:
+    image: cometbft/cometbft:v0.38.26
+    command: ["start", "--home", "/cometbft"]
+    volumes: ["./data/node3:/cometbft"]
+    ports: ["127.0.0.1:26660:26657"]
+    networks: [voin]
+    restart: unless-stopped
+
+networks:
+  voin:
+    driver: bridge
