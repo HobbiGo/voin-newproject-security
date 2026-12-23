@@ -36,6 +36,13 @@ class Wallet {
     }
   }
 
+  signMigrationChallenge(payload) {
+    if (!payload || payload.domain !== 'VOIN-WALLET-MIGRATION-v1') throw new Error('[Wallet] Domain migrasi tidak valid.');
+    const { txHash } = canonicalizeAndHash(payload);
+    const sig = this.signingKey.sign(txHash, { canonical: true });
+    return { publicKey: this.publicKey, signature: { r: sig.r.toString(16).padStart(64, '0'), s: sig.s.toString(16).padStart(64, '0') } };
+  }
+
   signTransaction(txData, pin) {
     this.#verifyCredential(pin);
     const { txHash } = canonicalizeAndHash(txData);
