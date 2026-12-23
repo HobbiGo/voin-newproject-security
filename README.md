@@ -46,3 +46,12 @@ The isolated PQC node can use a dedicated PostgreSQL testnet database instead of
 - `npm run test:pqc` includes mock-pool tests for transaction boundaries. These tests do not replace testing against a real PostgreSQL instance, multiple node processes, or crash/recovery scenarios.
 
 This is a testnet application-ledger adapter only. It does not complete the distributed BFT state machine, peer authentication, HSM/KMS signing, validator governance, or independent security review. It must not be used for mainnet or real balances.
+
+## Validator peer security hardening (experimental testnet)
+
+- `pqc/peer-network.mjs`: signs the RPC method, exact path, sender identity, timestamp, nonce, and canonical payload digest with the registered validator ML-DSA identity.
+- Rejects unknown identities, stale/mismatched requests, invalid signatures, duplicate nonces, malformed routes, oversized bodies, and duplicate peer registry entries.
+- Uses a bounded, expiring in-process replay cache and emits optional structured security events for authentication failures, replay attempts, cache saturation, and handler failures.
+- `test/peer-network-security.test.mjs` adds regression coverage for authenticated requests, tampered payloads, nonce replay, duplicate identities, and fail-closed replay-cache saturation.
+
+**Limitations:** the replay cache and event callback are process-local; they do not provide cross-node durable replay state, Byzantine fault detection, validator slashing, or consensus evidence. The server uses Node's HTTP listener; remote deployment must terminate TLS and preferably mutual TLS at a trusted proxy with strict network policy. Peer public-key enrollment/rotation and production KMS/HSM integration remain separate work. These tests have been added but have NOT been executed in this environment.
