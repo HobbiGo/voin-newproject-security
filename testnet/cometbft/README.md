@@ -30,10 +30,10 @@ No AWS, credit card, paid hosting, or Docker is required. All four validators ru
 From the repository root:
 
 ```sh
-scripts/cometbft-devnet.sh init
-scripts/cometbft-devnet.sh start
-scripts/cometbft-devnet.sh status
-scripts/cometbft-devnet.sh verify
+bash scripts/cometbft-devnet.sh init
+bash scripts/cometbft-devnet.sh start
+bash scripts/cometbft-devnet.sh status
+bash scripts/cometbft-devnet.sh verify
 ```
 
 The init command calls CometBFT's `testnet` generator to create four validator homes with independent keys and a shared genesis. The launcher starts each process with a unique P2P/RPC port and persistent peer list. RPC binds only to loopback.
@@ -52,31 +52,31 @@ The nodes use CometBFT's built-in `kvstore` example application so consensus can
 2. Stop one validator:
 
    ```sh
-   scripts/cometbft-devnet.sh stop node3
-   scripts/cometbft-devnet.sh status
+   bash scripts/cometbft-devnet.sh stop node3
+   bash scripts/cometbft-devnet.sh status
    ```
 
    The remaining three should continue reaching commits. Restart node3 and wait for it to catch up:
 
    ```sh
-   scripts/cometbft-devnet.sh start node3
-   scripts/cometbft-devnet.sh verify
+   bash scripts/cometbft-devnet.sh start node3
+   bash scripts/cometbft-devnet.sh verify
    ```
 
 3. Stop two validators. The remaining two must not continue committing new blocks:
 
    ```sh
-   scripts/cometbft-devnet.sh stop node2
-   scripts/cometbft-devnet.sh stop node3
-   scripts/cometbft-devnet.sh status
+   bash scripts/cometbft-devnet.sh stop node2
+   bash scripts/cometbft-devnet.sh stop node3
+   bash scripts/cometbft-devnet.sh status
    ```
 
    Record the heights of node0 and node1, wait, then check again. They must not advance to new committed heights. Restart the stopped validators and verify convergence:
 
    ```sh
-   scripts/cometbft-devnet.sh start node2
-   scripts/cometbft-devnet.sh start node3
-   scripts/cometbft-devnet.sh verify
+   bash scripts/cometbft-devnet.sh start node2
+   bash scripts/cometbft-devnet.sh start node3
+   bash scripts/cometbft-devnet.sh verify
    ```
 
 These are manual exercises at this stage. Do not mark them passed until logs and before/after heights have been recorded.
@@ -85,7 +85,7 @@ These are manual exercises at this stage. Do not mark them passed until logs and
 
 ```sh
 tail -f testnet/cometbft/logs/node0.log
-scripts/cometbft-devnet.sh stop
+bash scripts/cometbft-devnet.sh stop
 ```
 
 Generated node keys, databases, logs, and PID files are local-only and must never be committed or shared. Do not reuse these disposable keys outside this test harness.
