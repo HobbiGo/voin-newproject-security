@@ -19,27 +19,55 @@ permissions:
 jobs:
   four-validator-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: testnet/cometbft
+    timeout-minutes: 30
     steps:
-      - name: Checkout
+      - name: Checkout VOIN
         uses: actions/checkout@v4
 
+      - name: Checkout pinned CometBFT source
+        uses: actions/checkout@v4
+        with:
+          repository: cometbft/cometbft
+          ref: v0.38.27
+          path: cometbft-src
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: cometbft-src/go.mod
+          cache-dependency-path: cometbft-src/go.sum
+
+      - name: Build CometBFT Linux binary
+        working-directory: cometbft-src
+        run: make build-linux
+
+      - name: Build official localnode image
+        working-directory: cometbft-src
+        run: make build-docker-localnode
+
+      - name: Prepare local testnet binary
+        run: |
+          mkdir -p testnet/cometbft/build
+          install -m 0755 cometbft-src/build/cometbft testnet/cometbft/build/cometbft
+
       - name: Check shell syntax
+        working-directory: testnet/cometbft
         run: bash -n init.sh
 
       - name: Validate Compose configuration
+        working-directory: testnet/cometbft
         run: docker compose config --quiet
 
       - name: Generate four isolated validator homes
+        working-directory: testnet/cometbft
         run: bash init.sh
 
       - name: Start local testnet
+        working-directory: testnet/cometbft
         run: docker compose up -d
 
       - name: Wait for all four RPC endpoints
+        working-directory: testnet/cometbft
         shell: bash
         run: |
           set -euo pipefail
@@ -47,7 +75,7 @@ jobs:
           for port in "${ports[@]}"; do
             ready=0
             for attempt in $(seq 1 90); do
-              if curl --fail --silent "http://127.0.0.1:${port}/status" >/tmp/status-${port}.json; then
+              if curl --fail --silent "http://127.0.0.1:${port}/status" >"/tmp/status-${port}.json"; then
                 ready=1
                 break
               fi
@@ -83,8 +111,10 @@ jobs:
 
       - name: Collect node logs on failure
         if: failure()
+        working-directory: testnet/cometbft
         run: docker compose logs --no-color
 
       - name: Stop testnet
         if: always()
+        working-directory: testnet/cometbft
         run: docker compose down -v
