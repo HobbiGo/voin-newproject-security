@@ -14,7 +14,15 @@
 
 ## Current automated result
 
-The wallet and transaction-validator security workflow completed successfully in GitHub Actions run 51607708281. Earlier wallet-only checks also passed in runs 51607552594 and 51607540898. The CometBFT testnet workflow is separate; passing unit tests do not prove the entire VOIN application or network is secure.
+The expanded wallet, validator, and asynchronous ledger workflow completed successfully in GitHub Actions run [51631505012](https://github.com/HobbiGo/voin-newproject-security/actions/runs/51631505012): 21 tests passed, 0 failed. This run includes isolated temporary databases, atomic sender debit + recipient credit + nonce increment, same-nonce concurrent submissions (exactly one accepted), simulated pre-transaction failure, and reopen/persistence verification. Earlier wallet-only checks also passed in runs 51607552594 and 51607540898. The CometBFT testnet workflow is separate; passing unit tests do not prove the entire VOIN application or network is secure.
+
+## Follow-up implementation status
+
+- `database.js` now exposes isolated SQL.js stores and an `applyTransfer` transaction that updates sender, recipient, and nonce together, then persists one database image via temporary-file rename.
+- `voin-node.js` now performs cryptographic checks before delegating the ledger mutation to `applyTransfer`; fee accounting advances only after the ledger operation succeeds.
+- `test/voin.test.js` is now fully asynchronous and uses a separate temporary database per test.
+- `SECURITY-ROADMAP-API-HYBRID-KEYS.md` records the API hardening, ECDSA + ML-DSA migration, and backup/key-lifecycle design and acceptance criteria. These are design requirements, not implemented controls.
+- The SQL.js approach is still a single-process test implementation. It is not evidence of multi-process/distributed serializability, production-grade crash durability, or database replication. A production ledger needs a transactional server database and independent failure testing.
 
 ## Findings requiring remediation before any production use
 
