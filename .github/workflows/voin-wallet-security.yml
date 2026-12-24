@@ -6,6 +6,9 @@ on:
       - "wallet.js"
       - "crypto-utils.js"
       - "validator.js"
+      - "database.js"
+      - "voin-node.js"
+      - "test/voin.test.js"
       - "test/wallet-security.test.js"
       - "test/validator-security.test.js"
       - "package.json"
@@ -47,4 +50,4 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run wallet and transaction validation security tests
-        run: node --test test/wallet-security.test.js test/validator-security.test.js
+        run: node --test test/voin.test.js test/wallet-security.test.js test/validator-security.test.js
