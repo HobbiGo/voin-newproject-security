@@ -64,7 +64,6 @@ services:
       - "127.0.0.1:26664:26657"
     networks:
       voin-testnet:
-        name: voin-local-testnet
         ipv4_address: 192.168.77.5
     restart: unless-stopped
 
