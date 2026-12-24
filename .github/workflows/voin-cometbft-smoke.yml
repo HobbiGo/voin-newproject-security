@@ -109,6 +109,108 @@ jobs:
           done
           echo "All four RPC endpoints report chain ID: $expected"
 
+      - name: Test 3-of-4 quorum, 2-of-4 safety, recovery and block-hash agreement
+        working-directory: testnet/cometbft
+        shell: bash
+        run: |
+          set -euo pipefail
+          ports=(26657 26660 26662 26664)
+          active_ports=(26657 26660 26662)
+
+          get_height() {
+            curl --fail --silent "http://127.0.0.1:$1/status" | jq -r '.result.sync_info.latest_block_height'
+          }
+          get_hash() {
+            curl --fail --silent "http://127.0.0.1:$1/status" | jq -r '.result.sync_info.latest_block_hash'
+          }
+          wait_for_height_above() {
+            local port="$1" baseline="$2"
+            for attempt in $(seq 1 60); do
+              local height
+              height="$(get_height "$port")"
+              if [ "$height" -gt "$baseline" ]; then
+                echo "RPC $port advanced from height $baseline to $height"
+                return 0
+              fi
+              sleep 2
+            done
+            echo "RPC $port did not advance beyond height $baseline"
+            return 1
+          }
+
+          # 3/4: stop one validator and require the remaining quorum to commit.
+          baseline="$(get_height 26657)"
+          docker compose stop node3
+          wait_for_height_above 26657 "$baseline"
+          for port in "${active_ports[@]}"; do
+            height="$(get_height "$port")"
+            if [ "$height" -le "$baseline" ]; then
+              echo "3/4 quorum did not advance on RPC $port"
+              exit 1
+            fi
+          done
+          echo "PASS: three of four validators continued committing blocks."
+
+          # 2/4: stop a second validator. Allow an in-flight block to settle,
+          # then verify the remaining two validators cannot commit further.
+          docker compose stop node2
+          sleep 5
+          two_node_height="$(get_height 26657)"
+          peer_height="$(get_height 26660)"
+          if [ "$two_node_height" != "$peer_height" ]; then
+            echo "The two remaining validators disagree on height before safety window."
+            exit 1
+          fi
+          sleep 15
+          stable_height="$(get_height 26657)"
+          peer_stable_height="$(get_height 26660)"
+          if [ "$stable_height" != "$two_node_height" ] || [ "$peer_stable_height" != "$two_node_height" ]; then
+            echo "2/4 safety check failed: block height advanced without quorum."
+            exit 1
+          fi
+          echo "PASS: two of four validators did not commit blocks during the safety window."
+
+          # Recovery: restart the stopped validators and wait for all four
+          # nodes to converge on the same height and latest block hash.
+          docker compose start node2 node3
+          converged=0
+          for attempt in $(seq 1 120); do
+            ready=1
+            reference_height=""
+            reference_hash=""
+            for port in "${ports[@]}"; do
+              response="$(curl --fail --silent "http://127.0.0.1:${port}/status" || true)"
+              if [ -z "$response" ]; then
+                ready=0
+                break
+              fi
+              height="$(printf '%s' "$response" | jq -r '.result.sync_info.latest_block_height')"
+              hash="$(printf '%s' "$response" | jq -r '.result.sync_info.latest_block_hash')"
+              if [ -z "$reference_height" ]; then
+                reference_height="$height"
+                reference_hash="$hash"
+              elif [ "$height" != "$reference_height" ] || [ "$hash" != "$reference_hash" ]; then
+                ready=0
+                break
+              fi
+            done
+            if [ "$ready" -eq 1 ] && [ -n "$reference_hash" ] && [ "$reference_hash" != "null" ]; then
+              converged=1
+              echo "All four validators converged at height $reference_height, hash $reference_hash"
+              break
+            fi
+            sleep 2
+          done
+          if [ "$converged" -ne 1 ]; then
+            echo "Validators did not converge on the same height and block hash."
+            for port in "${ports[@]}"; do
+              echo "RPC $port:"
+              curl --fail --silent "http://127.0.0.1:${port}/status" | jq '.result.sync_info'
+            done
+            exit 1
+          fi
+          echo "PASS: recovered validators converged on the same block height and hash."
+
       - name: Collect node logs on failure
         if: failure()
         working-directory: testnet/cometbft
