@@ -346,6 +346,43 @@ jobs:
           wait_for_all_converged
           echo "PASS: all four validators reconverged after symmetric 2/2 partition healing."
 
+          # Full-cluster cold restart: prove committed block data survives
+          # when every validator process is stopped and all four homes persist.
+          echo "Recording committed block before full-cluster cold restart."
+          persisted_height="$(get_height 26657)"
+          persisted_hash="$(get_hash 26657)"
+          for port in "${ports[@]}"; do
+            if [ "$(get_height "$port")" != "$persisted_height" ] || [ "$(get_hash "$port")" != "$persisted_hash" ]; then
+              echo "Validators are not converged before cold-restart persistence check."
+              exit 1
+            fi
+          done
+          docker compose stop node0 node1 node2 node3
+          docker compose start node0 node1 node2 node3
+          for port in "${ports[@]}"; do
+            ready=0
+            for attempt in $(seq 1 90); do
+              if curl --fail --silent "http://127.0.0.1:${port}/status" >/dev/null; then
+                ready=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$ready" -ne 1 ]; then
+              echo "RPC $port did not recover after full-cluster cold restart."
+              exit 1
+            fi
+          done
+          wait_for_all_converged
+          for port in "${ports[@]}"; do
+            persisted_block_hash="$(curl --fail --silent "http://127.0.0.1:${port}/block?height=${persisted_height}" | jq -r '.result.block_id.hash')"
+            if [ "$persisted_block_hash" != "$persisted_hash" ]; then
+              echo "Persisted block mismatch on RPC $port at height $persisted_height."
+              exit 1
+            fi
+          done
+          echo "PASS: all four validator homes retained block $persisted_height ($persisted_hash) across a full-cluster cold restart."
+
           # Sequential restarts preserve the four bind-mounted validator homes.
           for node in node0 node1 node2 node3; do
             case "$node" in
