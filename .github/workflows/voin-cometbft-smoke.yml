@@ -265,6 +265,87 @@ jobs:
           wait_for_all_converged
           echo "PASS: all validators reconverged after network healing."
 
+          # Symmetric 2/2 partition: stop nodes, split the Docker network,
+          # and restrict persistent peers so each pair can communicate only internally.
+          echo "Preparing symmetric 2/2 validator partition."
+          docker compose stop node0 node1 node2 node3
+          docker network disconnect voin-local-testnet voin-validator-2
+          docker network disconnect voin-local-testnet voin-validator-3
+          docker network create --driver bridge --subnet 192.168.78.0/24 voin-partition-b
+
+          docker network connect --ip 192.168.78.4 voin-partition-b voin-validator-2
+          docker network connect --ip 192.168.78.5 voin-partition-b voin-validator-3
+
+          node0_id="$(./build/cometbft show-node-id --home build/node0)"
+          node1_id="$(./build/cometbft show-node-id --home build/node1)"
+          node2_id="$(./build/cometbft show-node-id --home build/node2)"
+          node3_id="$(./build/cometbft show-node-id --home build/node3)"
+
+          set_persistent_peer() {
+            local node="$1" peer="$2"
+            sed -i -E "s|^persistent_peers = .*|persistent_peers = \"$peer\"|" "build/$node/config/config.toml"
+          }
+          set_persistent_peer node0 "${node1_id}@192.168.77.3:26656"
+          set_persistent_peer node1 "${node0_id}@192.168.77.2:26656"
+          set_persistent_peer node2 "${node3_id}@192.168.78.5:26656"
+          set_persistent_peer node3 "${node2_id}@192.168.78.4:26656"
+
+          docker compose start node0 node1 node2 node3
+          for port in "${ports[@]}"; do
+            ready=0
+            for attempt in $(seq 1 90); do
+              if curl --fail --silent "http://127.0.0.1:${port}/status" >/dev/null; then
+                ready=1
+                break
+              fi
+              sleep 2
+            done
+            if [ "$ready" -ne 1 ]; then
+              echo "RPC $port did not recover in symmetric 2/2 partition."
+              exit 1
+            fi
+          done
+
+          # Each pair must remain internally consistent and unable to commit
+          # without the other pair's voting power.
+          pair_a_before="$(get_height 26657)"
+          pair_b_before="$(get_height 26662)"
+          sleep 20
+          for port in 26657 26660; do
+            if [ "$(get_height "$port")" != "$pair_a_before" ]; then
+              echo "Partition A (validators 0/1) advanced without quorum."
+              exit 1
+            fi
+          done
+          for port in 26662 26664; do
+            if [ "$(get_height "$port")" != "$pair_b_before" ]; then
+              echo "Partition B (validators 2/3) advanced without quorum."
+              exit 1
+            fi
+          done
+          if [ "$(get_hash 26657)" != "$(get_hash 26660)" ] || [ "$(get_hash 26662)" != "$(get_hash 26664)" ]; then
+            echo "Validators within a partition disagree on the latest block hash."
+            exit 1
+          fi
+          echo "PASS: symmetric 2/2 partition formed; neither pair committed without quorum."
+
+          # Heal the symmetric partition and restore the original four-peer mesh.
+          docker compose stop node0 node1 node2 node3
+          docker network disconnect voin-partition-b voin-validator-2
+          docker network disconnect voin-partition-b voin-validator-3
+          docker network connect --ip 192.168.77.4 voin-local-testnet voin-validator-2
+          docker network connect --ip 192.168.77.5 voin-local-testnet voin-validator-3
+          docker network rm voin-partition-b
+
+          set_persistent_peer node0 "${node1_id}@192.168.77.3:26656,${node2_id}@192.168.77.4:26656,${node3_id}@192.168.77.5:26656"
+          set_persistent_peer node1 "${node0_id}@192.168.77.2:26656,${node2_id}@192.168.77.4:26656,${node3_id}@192.168.77.5:26656"
+          set_persistent_peer node2 "${node0_id}@192.168.77.2:26656,${node1_id}@192.168.77.3:26656,${node3_id}@192.168.77.5:26656"
+          set_persistent_peer node3 "${node0_id}@192.168.77.2:26656,${node1_id}@192.168.77.3:26656,${node2_id}@192.168.77.4:26656"
+
+          docker compose start node0 node1 node2 node3
+          wait_for_all_converged
+          echo "PASS: all four validators reconverged after symmetric 2/2 partition healing."
+
           # Sequential restarts preserve the four bind-mounted validator homes.
           for node in node0 node1 node2 node3; do
             case "$node" in
