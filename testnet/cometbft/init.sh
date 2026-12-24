@@ -20,6 +20,12 @@ if [ -e build/node0/config/genesis.json ]; then
   exit 1
 fi
 
+if [ ! -x build/cometbft ]; then
+  echo "Binary CometBFT Linux tidak ditemukan di build/cometbft." >&2
+  echo "Bangun CometBFT dan image localnode terlebih dahulu; lihat README.md." >&2
+  exit 1
+fi
+
 mkdir -p build
 
 docker run --rm \
