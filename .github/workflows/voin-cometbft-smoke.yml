@@ -241,9 +241,9 @@ jobs:
             local converged=0
             for attempt in $(seq 1 120); do
               local ready=1 reference_height="" reference_hash=""
-              for port in "\${ports[@]}"; do
+              for port in "${ports[@]}"; do
                 local response height hash
-                response="$(curl --fail --silent "http://127.0.0.1:\${port}/status" || true)"
+                response="$(curl --fail --silent "http://127.0.0.1:${port}/status" || true)"
                 if [ -z "$response" ]; then ready=0; break; fi
                 height="$(printf '%s' "$response" | jq -r '.result.sync_info.latest_block_height')"
                 hash="$(printf '%s' "$response" | jq -r '.result.sync_info.latest_block_hash')"
@@ -277,7 +277,7 @@ jobs:
             docker compose restart "$node"
             ready=0
             for attempt in $(seq 1 90); do
-              if curl --fail --silent "http://127.0.0.1:\${port}/status" >/dev/null; then
+              if curl --fail --silent "http://127.0.0.1:${port}/status" >/dev/null; then
                 ready=1; break
               fi
               sleep 2
