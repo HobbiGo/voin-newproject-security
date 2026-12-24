@@ -211,6 +211,85 @@ jobs:
           fi
           echo "PASS: recovered validators converged on the same block height and hash."
 
+          # Isolate node3: the remaining three validators must retain quorum.
+          docker network disconnect voin-local-testnet voin-validator-3
+          quorum_baseline="$(get_height 26657)"
+          wait_for_height_above 26657 "$quorum_baseline"
+          echo "PASS: 3-node partition retained quorum."
+
+          # Split the remaining quorum into 2/2; neither side may commit.
+          docker network disconnect voin-local-testnet voin-validator-2
+          sleep 12
+          split_height="$(get_height 26657)"
+          peer_height="$(get_height 26660)"
+          if [ "$split_height" != "$peer_height" ]; then
+            echo "The connected two-node side disagrees on height."
+            exit 1
+          fi
+          sleep 12
+          if [ "$(get_height 26657)" != "$split_height" ] || [ "$(get_height 26660)" != "$peer_height" ]; then
+            echo "2/2 partition unexpectedly advanced without quorum."
+            exit 1
+          fi
+          echo "PASS: 2/2 partition did not commit."
+
+          # Heal the network and require all four validators to converge.
+          docker network connect --ip 192.168.77.4 voin-local-testnet voin-validator-2
+          docker network connect --ip 192.168.77.5 voin-local-testnet voin-validator-3
+
+          wait_for_all_converged() {
+            local converged=0
+            for attempt in $(seq 1 120); do
+              local ready=1 reference_height="" reference_hash=""
+              for port in "\${ports[@]}"; do
+                local response height hash
+                response="$(curl --fail --silent "http://127.0.0.1:\${port}/status" || true)"
+                if [ -z "$response" ]; then ready=0; break; fi
+                height="$(printf '%s' "$response" | jq -r '.result.sync_info.latest_block_height')"
+                hash="$(printf '%s' "$response" | jq -r '.result.sync_info.latest_block_hash')"
+                if [ -z "$reference_height" ]; then
+                  reference_height="$height"; reference_hash="$hash"
+                elif [ "$height" != "$reference_height" ] || [ "$hash" != "$reference_hash" ]; then
+                  ready=0; break
+                fi
+              done
+              if [ "$ready" -eq 1 ] && [ -n "$reference_hash" ] && [ "$reference_hash" != "null" ]; then
+                echo "Converged: height=$reference_height hash=$reference_hash"
+                converged=1
+                break
+              fi
+              sleep 2
+            done
+            [ "$converged" -eq 1 ]
+          }
+          wait_for_all_converged
+          echo "PASS: all validators reconverged after network healing."
+
+          # Sequential restarts preserve the four bind-mounted validator homes.
+          for node in node0 node1 node2 node3; do
+            case "$node" in
+              node0) port=26657 ;;
+              node1) port=26660 ;;
+              node2) port=26662 ;;
+              node3) port=26664 ;;
+            esac
+            echo "Restarting $node with its existing data directory."
+            docker compose restart "$node"
+            ready=0
+            for attempt in $(seq 1 90); do
+              if curl --fail --silent "http://127.0.0.1:\${port}/status" >/dev/null; then
+                ready=1; break
+              fi
+              sleep 2
+            done
+            if [ "$ready" -ne 1 ]; then
+              echo "$node RPC did not recover after restart."
+              exit 1
+            fi
+            wait_for_all_converged
+          done
+          echo "PASS: all validators recovered after sequential restarts."
+
       - name: Collect node logs on failure
         if: failure()
         working-directory: testnet/cometbft
