@@ -10,7 +10,7 @@ const VoinNode = require('../voin-node');
 const { createDatabase } = require('../database');
 
 const TEST_CHAIN_ID = 'voin-testnet-alpha';
-const VALID_RECIPIENT = 'voin1recipient_bob_1234567890123456789012345';
+const VALID_RECIPIENT = 'voin1' + 'a'.repeat(38);
 
 async function setupTestEnvironment(t, initialBalance = 100n, initialNonce = 0n) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'voin-ledger-test-'));
