@@ -22,8 +22,7 @@ or paid infrastructure.
 From this directory:
 
 ```bash
-chmod +x init.sh
-./init.sh
+bash init.sh
 ```
 
 The script generates four validator homes under `build/`. Generated private keys and
