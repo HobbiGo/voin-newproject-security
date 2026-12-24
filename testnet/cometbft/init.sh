@@ -23,7 +23,6 @@ fi
 mkdir -p build
 
 docker run --rm \
-  --workdir /cometbft \
   --volume "$SCRIPT_DIR/build:/cometbft" \
   "$IMAGE" \
   testnet --v 4 --o . --populate-persistent-peers \
