@@ -7,6 +7,7 @@ on:
       - "crypto-utils.js"
       - "validator.js"
       - "test/wallet-security.test.js"
+      - "test/validator-security.test.js"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/voin-wallet-security.yml"
@@ -45,5 +46,5 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Run wallet security tests
-        run: node --test test/wallet-security.test.js
+      - name: Run wallet and transaction validation security tests
+        run: node --test test/wallet-security.test.js test/validator-security.test.js
