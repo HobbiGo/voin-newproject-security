@@ -9,11 +9,12 @@
 - Credential verifier uses per-wallet random salt, scrypt, and timing-safe comparison.
 - Wallet rejects invalid secp256k1 private scalars.
 - Signed top-level transaction data is frozen to prevent accidental mutation after signing.
-- Added `test/wallet-security.test.js` and a GitHub Actions workflow to run it.
+- Validator now requires decimal-string numeric fields and checks ECDSA scalar ranges plus low-S canonical signatures.
+- Added wallet and validator security tests with a GitHub Actions workflow.
 
 ## Current automated result
 
-The wallet security test step completed successfully in GitHub Actions run 51607552594 and run 51607540898. The CometBFT testnet workflow is separate; a passing wallet unit-test job does not prove the entire VOIN application or network is secure.
+The wallet and transaction-validator security workflow completed successfully in GitHub Actions run 51607708281. Earlier wallet-only checks also passed in runs 51607552594 and 51607540898. The CometBFT testnet workflow is separate; passing unit tests do not prove the entire VOIN application or network is secure.
 
 ## Findings requiring remediation before any production use
 
