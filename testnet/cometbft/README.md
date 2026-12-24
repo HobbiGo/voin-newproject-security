@@ -13,17 +13,30 @@ does not connect to mainnet, and does not process real-value transactions.
 
 ## Requirements
 
-A computer with Docker Engine and the Docker Compose plugin. This is not intended to run
+A computer with Docker Engine, Docker Compose, Go, and Git. This is not intended to run
 on a tablet without Docker. Use an authorized adult's supervision for any cloud account
 or paid infrastructure.
 
 ## Prepare
 
-From this directory:
+The test uses the pinned CometBFT release v0.38.27. Build its Linux binary and the
+official localnode image first (from a separate working directory):
 
 ```bash
+git clone --depth 1 --branch v0.38.27 https://github.com/cometbft/cometbft.git cometbft-src
+cd cometbft-src
+make build-linux
+make build-docker-localnode
+cd ..
+mkdir -p testnet/cometbft/build
+install -m 0755 cometbft-src/build/cometbft testnet/cometbft/build/cometbft
+cd testnet/cometbft
 bash init.sh
 ```
+
+The GitHub Actions workflow performs these build steps automatically. The localnode
+image is built from the pinned upstream source; it is not pulled as a pre-existing
+Docker Hub image.
 
 The script generates four validator homes under `build/`. Generated private keys and
 node identities are local test artifacts and are excluded by `.gitignore`. Never commit
