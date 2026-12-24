@@ -217,7 +217,7 @@ jobs:
           wait_for_height_above 26657 "$quorum_baseline"
           echo "PASS: 3-node partition retained quorum."
 
-          # Split the remaining quorum into 2/2; neither side may commit.
+          # Isolate a second validator: only two connected validators remain; no quorum.
           docker network disconnect voin-local-testnet voin-validator-2
           sleep 12
           split_height="$(get_height 26657)"
@@ -231,7 +231,7 @@ jobs:
             echo "2/2 partition unexpectedly advanced without quorum."
             exit 1
           fi
-          echo "PASS: 2/2 partition did not commit."
+          echo "PASS: two remaining connected validators did not commit without quorum."
 
           # Heal the network and require all four validators to converge.
           docker network connect --ip 192.168.77.4 voin-local-testnet voin-validator-2
