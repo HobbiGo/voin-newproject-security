@@ -1,0 +1,49 @@
+name: VOIN Wallet Security Tests
+
+on:
+  pull_request:
+    paths:
+      - "wallet.js"
+      - "crypto-utils.js"
+      - "validator.js"
+      - "test/wallet-security.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/voin-wallet-security.yml"
+  push:
+    branches:
+      - "feat/voin-four-validator-testnet"
+    paths:
+      - "wallet.js"
+      - "crypto-utils.js"
+      - "validator.js"
+      - "test/wallet-security.test.js"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/voin-wallet-security.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wallet-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout VOIN
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Run wallet security tests
+        run: node --test test/wallet-security.test.js
