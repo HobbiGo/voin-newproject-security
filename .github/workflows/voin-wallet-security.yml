@@ -1,18 +1,16 @@
-name: VOIN Wallet Security Tests
+name: VOIN API and Wallet Security Tests
 
 on:
   pull_request:
     paths:
-      - "wallet.js"
       - "server.js"
-      - "test/api-security.test.js"
+      - "wallet.js"
       - "crypto-utils.js"
       - "validator.js"
       - "database.js"
       - "voin-node.js"
-      - "test/voin.test.js"
-      - "server.js"
       - "test/api-security.test.js"
+      - "test/voin.test.js"
       - "test/wallet-security.test.js"
       - "test/validator-security.test.js"
       - "package.json"
@@ -22,10 +20,16 @@ on:
     branches:
       - "feat/voin-four-validator-testnet"
     paths:
+      - "server.js"
       - "wallet.js"
       - "crypto-utils.js"
       - "validator.js"
+      - "database.js"
+      - "voin-node.js"
+      - "test/api-security.test.js"
+      - "test/voin.test.js"
       - "test/wallet-security.test.js"
+      - "test/validator-security.test.js"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/voin-wallet-security.yml"
@@ -53,5 +57,5 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Run wallet and transaction validation security tests
-        run: node --test test/voin.test.js test/wallet-security.test.js test/validator-security.test.js test/api-security.test.js
+      - name: Run API, ledger, wallet, and transaction validation tests
+        run: node --test test/api-security.test.js test/voin.test.js test/wallet-security.test.js test/validator-security.test.js
