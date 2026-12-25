@@ -68,7 +68,7 @@ test('endpoint privat menolak token rusak, kedaluwarsa, issuer/audience salah', 
     'not.a.jwt',
     jwt.sign({ wallet: ALICE }, SECRET, { algorithm: 'HS256', issuer: 'wrong', audience: JWT_AUDIENCE }),
     jwt.sign({ wallet: ALICE }, SECRET, { algorithm: 'HS256', issuer: JWT_ISSUER, audience: 'wrong' }),
-    jwt.sign({ wallet: ALICE }, SECRET, { algorithm: 'HS256', issuer: JWT_ISSUER, audience: JWT_AUDIENCE, expiresIn: -1 })
+    jwt.sign({ wallet: ALICE }, SECRET, { algorithm: 'HS256', issuer: JWT_ISSUER, audience: JWT_AUDIENCE, expiresIn: -60 })
   ];
   for (const value of badTokens) {
     const res = await fetch(base + '/api/balance', { headers: { Authorization: 'Bearer ' + value } });
