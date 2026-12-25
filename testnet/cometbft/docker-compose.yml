@@ -1,0 +1,76 @@
+services:
+  node0:
+    image: ${COMETBFT_IMAGE:-cometbft/localnode}
+    container_name: voin-validator-0
+    command: ["node", "--proxy_app=kvstore"]
+    environment:
+      ID: "0"
+      LOG: ${LOG:-stdout}
+    volumes:
+      - ./build:/cometbft
+    ports:
+      - "127.0.0.1:26656:26656"
+      - "127.0.0.1:26657:26657"
+    networks:
+      voin-testnet:
+        ipv4_address: 192.168.77.2
+    restart: unless-stopped
+
+  node1:
+    image: ${COMETBFT_IMAGE:-cometbft/localnode}
+    container_name: voin-validator-1
+    command: ["node", "--proxy_app=kvstore"]
+    environment:
+      ID: "1"
+      LOG: ${LOG:-stdout}
+    volumes:
+      - ./build:/cometbft
+    ports:
+      - "127.0.0.1:26659:26656"
+      - "127.0.0.1:26660:26657"
+    networks:
+      voin-testnet:
+        ipv4_address: 192.168.77.3
+    restart: unless-stopped
+
+  node2:
+    image: ${COMETBFT_IMAGE:-cometbft/localnode}
+    container_name: voin-validator-2
+    command: ["node", "--proxy_app=kvstore"]
+    environment:
+      ID: "2"
+      LOG: ${LOG:-stdout}
+    volumes:
+      - ./build:/cometbft
+    ports:
+      - "127.0.0.1:26661:26656"
+      - "127.0.0.1:26662:26657"
+    networks:
+      voin-testnet:
+        ipv4_address: 192.168.77.4
+    restart: unless-stopped
+
+  node3:
+    image: ${COMETBFT_IMAGE:-cometbft/localnode}
+    container_name: voin-validator-3
+    command: ["node", "--proxy_app=kvstore"]
+    environment:
+      ID: "3"
+      LOG: ${LOG:-stdout}
+    volumes:
+      - ./build:/cometbft
+    ports:
+      - "127.0.0.1:26663:26656"
+      - "127.0.0.1:26664:26657"
+    networks:
+      voin-testnet:
+        ipv4_address: 192.168.77.5
+    restart: unless-stopped
+
+networks:
+  voin-testnet:
+    name: voin-local-testnet
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 192.168.77.0/24

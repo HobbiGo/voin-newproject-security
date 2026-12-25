@@ -1,0 +1,3 @@
+# Generated local validator keys, genesis and databases must never be committed.
+build/
+*.log

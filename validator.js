@@ -1,6 +1,9 @@
 'use strict';
 const { ec: EC } = require('elliptic');
 const ec = new EC('secp256k1');
+const BN = ec.curve.n.constructor;
+const CURVE_ORDER = ec.curve.n;
+const HALF_CURVE_ORDER = CURVE_ORDER.shrn(1);
 
 const MAX_DIGITS = 30;
 const MAX_PAYLOAD_BYTES = 4096;
@@ -35,7 +38,8 @@ function validateTransactionStructure(txPayload) {
 
   const numericFields = { amount, fee, nonce };
   for (const [field, val] of Object.entries(numericFields)) {
-    const strVal = String(val);
+    if (typeof val !== 'string') throw new Error(`[Validator Reject] Field '${field}' harus string desimal.`);
+    const strVal = val;
     if (!RE_PURE_DIGIT.test(strVal)) throw new Error(`[Validator Reject] Field '${field}' harus angka desimal murni.`);
     if (strVal.length > MAX_DIGITS) throw new Error(`[Validator Reject] Field '${field}' melebihi batas digit.`);
     if ((field === 'amount' || field === 'fee') && BigInt(strVal) <= 0n) throw new Error(`[Validator Reject] Field '${field}' harus > 0.`);
@@ -49,7 +53,14 @@ function validateSignatureFormat(signature, publicKey) {
   const { r, s } = signature;
   if (typeof r !== 'string' || !RE_HEX_64.test(r)) throw new Error("[Validator Reject] Komponen signature 'r' harus 64 hex.");
   if (typeof s !== 'string' || !RE_HEX_64.test(s)) throw new Error("[Validator Reject] Komponen signature 's' harus 64 hex.");
-  if (/^0+$/.test(r) || /^0+$/.test(s)) throw new Error('[Validator Reject] Komponen signature tidak boleh nol.');
+  const rValue = new BN(r, 16);
+  const sValue = new BN(s, 16);
+  if (rValue.isZero() || sValue.isZero() || rValue.gte(CURVE_ORDER) || sValue.gte(CURVE_ORDER)) {
+    throw new Error('[Validator Reject] Komponen signature harus berada dalam rentang kurva secp256k1.');
+  }
+  if (sValue.gt(HALF_CURVE_ORDER)) {
+    throw new Error('[Validator Reject] Signature high-S tidak diizinkan.');
+  }
   if (typeof publicKey !== 'string' || !RE_HEX_PUBKEY.test(publicKey)) throw new Error('[Validator Reject] Format Public Key tidak valid.');
   try {
     const key = ec.keyFromPublic(publicKey, 'hex');

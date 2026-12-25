@@ -1,22 +1,23 @@
 'use strict';
 const { ec, canonicalizeAndHash } = require('./crypto-utils');
 const { validateTransactionStructure, validateSignatureFormat } = require('./validator');
-const db = require('./database');
+const defaultDb = require('./database');
 
 class VoinNode {
   #totalFeesCollected = 0n;
 
-  constructor(chainId = 'voin-mainnet-1') {
+  constructor(chainId = 'voin-testnet-alpha', database = defaultDb) {
     if (typeof chainId !== 'string' || !chainId.trim()) throw new Error('[Node Init] chainId tidak valid.');
     this.chainId = chainId;
+    this.db = database;
   }
 
   async setAccountState(publicKey, balance, nonce) {
-    await db.saveAccount(publicKey, balance, nonce);
+    await this.db.saveAccount(publicKey, balance, nonce);
   }
 
   async getAccountState(publicKey) {
-    return await db.getAccount(publicKey);
+    return this.db.getAccount(publicKey);
   }
 
   getCollectedFees() { return this.#totalFeesCollected; }
@@ -34,9 +35,6 @@ class VoinNode {
 
     if (txData.chainId !== this.chainId) throw new Error('[Node Reject] Chain ID tidak cocok!');
     if (txData.sender !== publicKey) throw new Error('[Node Reject] Spoofing terdeteksi!');
-    
-    const account = await db.getAccount(publicKey);
-    if (!account) throw new Error('[Node Reject] Akun pengirim tidak terdaftar.');
 
     const key = ec.keyFromPublic(publicKey, 'hex');
     const { txHash } = canonicalizeAndHash(txData);
@@ -46,25 +44,17 @@ class VoinNode {
     if (!valid) throw new Error('[Node Reject] Tanda tangan kriptografi tidak sah!');
 
     const amount = BigInt(txData.amount);
-    const fee    = BigInt(txData.fee);
-    const nonce  = BigInt(txData.nonce);
+    const fee = BigInt(txData.fee);
+    const nonce = BigInt(txData.nonce);
 
-    if (nonce !== account.nonce + 1n) {
-      throw new Error(`[Node Reject] Nonce tidak valid! Diterima: ${nonce}, Diharapkan: ${account.nonce + 1n}`);
-    }
-
-    const totalCost = amount + fee;
-    if (account.balance < totalCost) {
-      throw new Error(`[Node Reject] Saldo tidak cukup. Saldo: ${account.balance}, Dibutuhkan: ${totalCost}`);
-    }
-
-    await db.saveAccount(publicKey, account.balance - totalCost, account.nonce + 1n);
+    await this.db.applyTransfer({
+      sender: publicKey,
+      recipient: txData.recipient,
+      amount,
+      fee,
+      nonce
+    });
     this.#totalFeesCollected += fee;
-
-    let recipientAccount = await db.getAccount(txData.recipient);
-    if (!recipientAccount) recipientAccount = { balance: 0n, nonce: 0n };
-    await db.saveAccount(txData.recipient, recipientAccount.balance + amount, recipientAccount.nonce);
-
     return true;
   }
 }
