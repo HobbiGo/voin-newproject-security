@@ -26,17 +26,11 @@ The expanded wallet, validator, and asynchronous ledger workflow completed succe
 
 ## Findings requiring remediation before any production use
 
-### High — legacy server contains hard-coded demo credentials and signing material
+### Remediated in the development branch — legacy API demo credentials, CORS, static exposure, and server-side signer
 
-`server.js` defines a deterministic demo private key, a fixed JWT signing secret, and a fixed login credential in source. It also signs transfers using one server-side demo wallet. Do not deploy this server as a real wallet or payment service. If any of these values were ever used outside a disposable local demo, revoke/rotate them and review access logs.
+`server.js` no longer contains a deterministic demo private key, fixed PIN, or hard-coded JWT secret. Startup fails closed unless `VOIN_JWT_SECRET` is provided with at least 32 bytes. Wildcard CORS and repository-root static serving were removed. Legacy PIN login and server-side transfer signing return HTTP 410; the transfer route never calls the ledger. Balance reads are scoped to the verified JWT wallet claim. See `API-SECURITY-IMPLEMENTATION.md`.
 
-### High — legacy HTTP server exposes too much and has weak browser boundaries
-
-`server.js` enables wildcard CORS and serves the repository root as static content. This can expose files that should not be public, potentially including local database files or source artifacts. Replace with an explicit allowlist of public assets and a strict origin allowlist before running the server.
-
-### High — transfer endpoint is not a user-controlled wallet flow
-
-The legacy transfer route authenticates a fixed demo identity and signs server-side using the demo wallet. It does not demonstrate user-held key custody, client-side signing, per-account authorization, or secure transaction approval. Keep this route disabled for any real-value use.
+If the old literals were ever used outside disposable local testing, revoke/rotate affected values and review access logs; old Git history may still contain them.
 
 ### High — account updates are not an atomic ledger transaction
 
@@ -58,13 +52,17 @@ The current wallet uses ECDSA over secp256k1 through the `elliptic` package. The
 
 The wallet currently holds its signing key in process memory. This change improves object-level encapsulation but does not provide encrypted-at-rest storage, secure backup/recovery, hardware-backed custody, KMS/HSM integration, or protection from a compromised host.
 
+## API security test result
+
+The combined API, ledger, wallet, and validator CI passed on commit `e56780034f8ae342cc866de05f5e740ead708f7e` in [run 51775492104](https://github.com/HobbiGo/voin-newproject-security/actions/runs/51775492104). The API suite covers token validation, wallet ownership, CORS, static-file exposure, disabled legacy login/transfer, body size, and rate limiting. This is automated regression evidence, not an independent penetration test.
+
 ## Next safe engineering stages
 
-1. Rewrite the async transaction tests and isolate each test database.
-2. Implement atomic debit/credit/nonce updates and concurrency tests.
-3. Remove or disable the legacy demo transfer/login server path; replace secrets with environment-managed configuration and secure session handling.
+1. Add a trusted identity provider and secure token issuance, refresh, and revocation; none is implemented in this API yet.
+2. Design a user-held signed-transfer flow and add authorization tests; server-side demo signing remains disabled.
+3. Move rate limiting to a shared gateway/store for multi-process deployment and complete TLS/deployment configuration.
 4. Define a versioned transaction encoding and domain separation.
-5. Design a separately reviewed hybrid ECDSA + ML-DSA migration protocol; do not invent or ship cryptographic primitives.
+5. Implement a separately reviewed hybrid ECDSA + ML-DSA migration protocol using vetted cryptographic libraries.
 6. Add key lifecycle, backup/recovery, authorization, and operational security tests.
 7. Obtain independent review before any production deployment.
 
