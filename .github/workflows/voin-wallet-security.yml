@@ -4,11 +4,15 @@ on:
   pull_request:
     paths:
       - "wallet.js"
+      - "server.js"
+      - "test/api-security.test.js"
       - "crypto-utils.js"
       - "validator.js"
       - "database.js"
       - "voin-node.js"
       - "test/voin.test.js"
+      - "server.js"
+      - "test/api-security.test.js"
       - "test/wallet-security.test.js"
       - "test/validator-security.test.js"
       - "package.json"
@@ -50,4 +54,4 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Run wallet and transaction validation security tests
-        run: node --test test/voin.test.js test/wallet-security.test.js test/validator-security.test.js
+        run: node --test test/voin.test.js test/wallet-security.test.js test/validator-security.test.js test/api-security.test.js
